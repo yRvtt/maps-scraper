@@ -10,13 +10,23 @@ existente, então a dedup por linkedin_url funciona igual à coleta.
 from __future__ import annotations
 
 import argparse
+import html
 import json
 import sys
 from pathlib import Path
+import unicodedata
+from urllib.parse import unquote
 
 from shared.db import REPO_ROOT
 
 LINKEDIN_DIR = REPO_ROOT / "services" / "linkedin"
+
+
+def _text(value) -> str | None:
+    if not isinstance(value, str):
+        return value
+    clean = html.unescape(value).strip()
+    return clean or None
 
 
 def _date(value) -> str | None:
@@ -31,15 +41,24 @@ def _date(value) -> str | None:
 
 def build_profile(record: dict):
     from src.normalizer import (
+        normalize_linkedin_url,
         NormalizedEducation,
         NormalizedExperience,
         NormalizedProfile,
     )
 
-    slug = (record.get("public_identifier") or "").strip()
-    if not slug:
+    raw_slug = (record.get("public_identifier") or "").strip()
+    if not raw_slug:
         return None
-    url = f"https://www.linkedin.com/in/{slug}"
+    # O dataset vem percent-encoded (%C3%A1lex-...) e com HTML escapado.
+    slug = unquote(raw_slug).strip().strip("/")
+    # LinkedIn usa slug ASCII: "álef" -> "alef".
+    slug = "".join(
+        char for char in unicodedata.normalize("NFKD", slug) if not unicodedata.combining(char)
+    )
+    public_id, url = normalize_linkedin_url(slug)
+    if not public_id:
+        return None
 
     experiences = []
     for item in record.get("experiences") or []:
@@ -47,10 +66,10 @@ def build_profile(record: dict):
             continue
         experiences.append(
             NormalizedExperience(
-                company_name=item.get("company"),
+                company_name=_text(item.get("company")),
                 company_url=item.get("company_linkedin_profile_url"),
-                title=item.get("title"),
-                location=item.get("location"),
+                title=_text(item.get("title")),
+                location=_text(item.get("location")),
                 start_date=_date(item.get("starts_at")),
                 end_date=_date(item.get("ends_at")),
                 is_current=bool(item.get("ends_at") is None and item.get("starts_at")),
@@ -64,27 +83,30 @@ def build_profile(record: dict):
             continue
         educations.append(
             NormalizedEducation(
-                school_name=item.get("school"),
-                degree=item.get("degree_name"),
-                field_of_study=item.get("field_of_study"),
+                school_name=_text(item.get("school")),
+                degree=_text(item.get("degree_name")),
+                field_of_study=_text(item.get("field_of_study")),
                 start_year=str((item.get("starts_at") or {}).get("year") or "") or None,
                 end_year=str((item.get("ends_at") or {}).get("year") or "") or None,
             )
         )
 
     current = next((exp for exp in experiences if exp.is_current), experiences[0] if experiences else None)
-    location = ", ".join(
-        part for part in (record.get("city"), record.get("state"), record.get("country_full_name")) if part
-    ) or None
+    location = (
+        ", ".join(
+            _text(part) for part in (record.get("city"), record.get("state"), record.get("country_full_name")) if part
+        )
+        or None
+    )
 
     return NormalizedProfile(
         public_id=slug,
         linkedin_url=url,
-        full_name=record.get("full_name"),
-        first_name=record.get("first_name"),
-        last_name=record.get("last_name"),
-        headline=record.get("headline"),
-        about=record.get("summary"),
+        full_name=_text(record.get("full_name")),
+        first_name=_text(record.get("first_name")),
+        last_name=_text(record.get("last_name")),
+        headline=_text(record.get("headline")),
+        about=_text(record.get("summary")),
         location=location,
         country=record.get("country_full_name") or record.get("country"),
         current_company=current.company_name if current else None,
@@ -99,7 +121,20 @@ def build_profile(record: dict):
     )
 
 
-def run(path: Path, limit: int | None = None) -> tuple[int, int, int]:
+TECH_TERMS = (
+    "desenvolvedor", "developer", "engenheir", "engineer", "software", "dados", "data",
+    "analista de ti", "devops", "suporte", "programador", "full stack", "backend",
+    "frontend", "front-end", "qa", "teste", "cloud", "infra", "seguranca", "security",
+    "tecnologia", "sistemas", "arquiteto", "mobile", "react", "python", "java", "sql",
+)
+
+
+def _is_tech(profile) -> bool:
+    haystack = f"{profile.headline or ''} {profile.current_role or ''}".lower()
+    return any(term in haystack for term in TECH_TERMS)
+
+
+def run(path: Path, limit: int | None = None, tech_only: bool = False) -> tuple[int, int, int]:
     sys.path.insert(0, str(LINKEDIN_DIR))
     from src.config import load_settings
     from src.database import Database
@@ -124,7 +159,7 @@ def run(path: Path, limit: int | None = None) -> tuple[int, int, int]:
                 except Exception:
                     skipped += 1
                     continue
-                if profile is None:
+                if profile is None or (tech_only and not _is_tech(profile)):
                     skipped += 1
                     continue
                 try:
@@ -142,8 +177,9 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="Importa o dataset do Kaggle (Proxycurl BR)")
     parser.add_argument("file")
     parser.add_argument("--limit", type=int, default=None)
+    parser.add_argument("--tech-only", action="store_true")
     args = parser.parse_args()
-    created, updated, skipped = run(Path(args.file), args.limit)
+    created, updated, skipped = run(Path(args.file), args.limit, args.tech_only)
     print(f"novos={created} atualizados={updated} ignorados={skipped}")
     return 0
 
