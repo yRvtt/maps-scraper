@@ -421,8 +421,7 @@ def finish_scrape_run(
         session.flush()
 
 
-def search_profiles(
-    session: Session,
+def _profile_statement(
     *,
     query: str | None = None,
     company: str | None = None,
@@ -430,18 +429,16 @@ def search_profiles(
     location: str | None = None,
     skill: str | None = None,
     tag: str | None = None,
-    limit: int = 50,
-) -> list[Profile]:
-    """Filter stored profiles using relational indexes across profiles, experiences, and skills."""
-    stmt = (
-        select(Profile)
-        .options(
+    with_relations: bool = True,
+):
+    """The one place that knows how to filter profiles, so search and count never drift."""
+    stmt = select(Profile).distinct()
+    if with_relations:
+        stmt = stmt.options(
             selectinload(Profile.experiences),
             selectinload(Profile.educations),
             selectinload(Profile.profile_skills).selectinload(ProfileSkill.skill),
         )
-        .distinct()
-    )
 
     if query:
         like = f"%{query}%"
@@ -477,9 +474,54 @@ def search_profiles(
         stmt = stmt.join(ProfileSkill).join(Skill).where(Skill.name.ilike(like))
     if tag:
         stmt = stmt.where(Profile.tags.ilike(f"%{tag}%"))
+    return stmt
 
-    stmt = stmt.order_by(Profile.last_updated_at.desc()).limit(limit)
+
+def search_profiles(
+    session: Session,
+    *,
+    query: str | None = None,
+    company: str | None = None,
+    role: str | None = None,
+    location: str | None = None,
+    skill: str | None = None,
+    tag: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Profile]:
+    """Filter stored profiles using relational indexes across profiles, experiences, and skills."""
+    stmt = (
+        _profile_statement(
+            query=query, company=company, role=role, location=location, skill=skill, tag=tag
+        )
+        .order_by(Profile.last_updated_at.desc())
+        .limit(limit)
+        .offset(max(0, offset))
+    )
     return list(session.scalars(stmt).all())
+
+
+def count_profiles(
+    session: Session,
+    *,
+    query: str | None = None,
+    company: str | None = None,
+    role: str | None = None,
+    location: str | None = None,
+    skill: str | None = None,
+    tag: str | None = None,
+) -> int:
+    """How many profiles match, regardless of page size."""
+    stmt = _profile_statement(
+        query=query,
+        company=company,
+        role=role,
+        location=location,
+        skill=skill,
+        tag=tag,
+        with_relations=False,
+    ).with_only_columns(Profile.id).order_by(None)
+    return int(session.scalar(select(func.count()).select_from(stmt.subquery())) or 0)
 
 
 def get_stats(session: Session, provider: str = "apify") -> dict[str, Any]:

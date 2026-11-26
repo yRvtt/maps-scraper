@@ -484,22 +484,33 @@ function buildFilterParams() {
   return params;
 }
 
-async function loadProfiles() {
+let profilesOffset = 0;
+const PROFILES_PAGE = 200;
+
+async function loadProfiles(append = false) {
   try {
-    const data = await api(`/api/profiles?${buildFilterParams().toString()}`);
+    if (!append) profilesOffset = 0;
+    const params = buildFilterParams();
+    params.set("limit", String(PROFILES_PAGE));
+    params.set("offset", String(profilesOffset));
+    const data = await api(`/api/profiles?${params.toString()}`);
     const tbody = $("profiles-tbody");
     const empty = $("profiles-empty-state");
     $("profiles-result-count").textContent = `${data.count} perfil(is) encontrado(s)`;
     $("nav-profiles-count").textContent = data.count;
 
     if (!data.items || !data.items.length) {
-      tbody.innerHTML = "";
-      empty.classList.add("visible");
+      if (!append) {
+        tbody.innerHTML = "";
+        empty.classList.add("visible");
+      }
+      $("profiles-shown").textContent = "";
+      $("btn-profiles-more").style.display = "none";
       return;
     }
 
     empty.classList.remove("visible");
-    tbody.innerHTML = data.items
+    const rows = data.items
       .map(
         (p) => `
         <tr data-pid="${p.id}">
@@ -521,9 +532,17 @@ async function loadProfiles() {
       )
       .join("");
 
-    tbody.querySelectorAll("tr").forEach((tr) => {
+    if (append) tbody.insertAdjacentHTML("beforeend", rows);
+    else tbody.innerHTML = rows;
+
+    tbody.querySelectorAll("tr:not([data-bound])").forEach((tr) => {
+      tr.dataset.bound = "1";
       tr.addEventListener("click", () => openProfileDrawer(tr.dataset.pid));
     });
+
+    profilesOffset += data.items.length;
+    $("profiles-shown").textContent = `${Math.min(profilesOffset, data.count)} de ${data.count}`;
+    $("btn-profiles-more").style.display = profilesOffset < data.count ? "" : "none";
   } catch (err) {
     toast(err.message, true);
   }
@@ -570,6 +589,7 @@ async function openProfileDrawer(id) {
 /* ================= Events ================= */
 function wireEvents() {
   document.querySelectorAll(".nav-item").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+  $("btn-profiles-more").addEventListener("click", () => loadProfiles(true));
   $("btn-goto-apis").addEventListener("click", () => switchTab("apis"));
   $("btn-quick-account-login").addEventListener("click", triggerAccountLogin);
 

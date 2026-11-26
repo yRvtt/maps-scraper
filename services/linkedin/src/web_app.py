@@ -32,6 +32,7 @@ from .providers import (
     interactive_account_login,
 )
 from .repository import (
+    count_profiles,
     create_campaign,
     delete_campaign,
     enqueue_urls,
@@ -477,6 +478,7 @@ def create_app(env_file: Path | str | None = None, db_override: Database | None 
         skill: str | None = None,
         tag: str | None = None,
         limit: int = Query(default=100, ge=1, le=500),
+        offset: int = Query(default=0, ge=0),
     ) -> dict[str, Any]:
         with db.session() as session:
             profiles = search_profiles(
@@ -488,6 +490,7 @@ def create_app(env_file: Path | str | None = None, db_override: Database | None 
                 skill=skill or None,
                 tag=tag or None,
                 limit=limit,
+                offset=offset,
             )
             items = [
                 {
@@ -512,7 +515,16 @@ def create_app(env_file: Path | str | None = None, db_override: Database | None 
                 }
                 for p in profiles
             ]
-        return {"count": len(items), "items": items}
+            total = count_profiles(
+                session,
+                query=q or None,
+                company=company or None,
+                role=role or None,
+                location=location or None,
+                skill=skill or None,
+                tag=tag or None,
+            )
+        return {"count": total, "returned": len(items), "offset": offset, "items": items}
 
     @app.get("/api/profiles/{profile_id}")
     def api_profile_detail(profile_id: int) -> dict[str, Any]:
