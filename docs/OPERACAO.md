@@ -65,3 +65,23 @@ O banco Ã© SQLite em WAL: copie com o portal fechado, ou use `sqlite3 data/leads
 | "A base de pessoas ainda nÃ£o foi criada" | LinkedIn nunca rodou no `leads.db` | Rode `python -m shared.merge_linkedin` ou uma coleta |
 | Sincronizar Maps importa 0 | CSVs jÃ¡ importados (mesmo tamanho) | Gerou job novo? O importador compara nome+tamanho |
 | Motor do Maps nÃ£o sobe | Porta 8080 ocupada | `SCRAPER_PORT` em `services/maps/.env` |
+
+## Produção (VPS)
+
+| Item | Valor |
+|---|---|
+| URL | `https://leadshub.yrvt.com.br` (e `http://62.84.182.179` enquanto o DNS não aponta) |
+| Código | `/opt/leadshub` na VPS `62.84.182.179` |
+| Serviços | `leadshub-portal` (8090) e `leadshub-linkedin` (8091), ambos systemd |
+| Banco de produção | `/opt/leadshub/data/leads.db` |
+| Logs | `journalctl -u leadshub-portal -f` / `journalctl -u leadshub-linkedin -f` |
+
+A coleta continua **aqui** (IP residencial para o Maps). Depois de coletar, publique o banco:
+
+```powershell
+.\publicar_vps.ps1
+```
+
+Ele faz snapshot consistente do SQLite, para os serviços da VPS, envia e sobe de novo.
+
+O motor do Maps é local: na VPS a aba **Coletar Maps** responde "motor indisponível" — o resto (empresas, pessoas, clientes, LinkedIn) funciona igual.
