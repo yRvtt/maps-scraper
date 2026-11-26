@@ -778,6 +778,13 @@ def create_app(env_file: Path | str | None = None, db_override: Database | None 
 
     @app.post("/api/account/login")
     def api_account_login() -> dict[str, Any]:
+        try:
+            import playwright.sync_api  # noqa: F401
+        except Exception:
+            raise HTTPException(
+                status_code=503,
+                detail="Este servidor não tem navegador (Playwright). Use 'Conta do LinkedIn por cookie' na aba APIs & Conexões.",
+            )
         if login_state["in_progress"]:
             raise HTTPException(
                 status_code=409,
