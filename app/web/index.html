@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Leads Hub</title>
+<link rel="stylesheet" href="/static/styles.css">
+</head>
+<body>
+
+<section id="login" class="login" hidden>
+  <form id="login-form" class="card narrow">
+    <h1><span class="dot"></span> Leads Hub</h1>
+    <p class="muted">Entre para acessar as bases.</p>
+    <label>E-mail <input id="login-email" type="email" autocomplete="username" required></label>
+    <label>Senha <input id="login-password" type="password" autocomplete="current-password" required></label>
+    <button class="primary" type="submit">Entrar</button>
+    <p id="login-msg" class="msg" role="status"></p>
+  </form>
+</section>
+
+<div id="app" hidden>
+  <header>
+    <h1><span class="dot"></span> Leads Hub</h1>
+    <nav>
+      <button class="tab active" data-tab="empresas">Empresas</button>
+      <button class="tab" data-tab="pessoas">Pessoas</button>
+      <button class="tab admin-only" data-tab="clientes" hidden>Clientes</button>
+    </nav>
+    <div class="who">
+      <span id="who-email" class="muted"></span>
+      <span id="who-plan" class="pill"></span>
+      <button id="logout" class="ghost">Sair</button>
+    </div>
+  </header>
+
+  <main>
+    <section id="tab-empresas" class="tab-panel">
+      <div class="toolbar">
+        <input id="q" type="search" placeholder="Buscar por nome, endereço, categoria ou site">
+        <input id="category" type="search" placeholder="Categoria">
+        <label class="check"><input id="has-email" type="checkbox"> Com e-mail</label>
+        <label class="check"><input id="has-phone" type="checkbox"> Com telefone</label>
+        <button id="export" class="primary">Exportar CSV</button>
+      </div>
+      <p id="empresas-msg" class="msg" role="status"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nome</th><th>Categoria</th><th>Telefone</th><th>E-mail</th><th>Site</th><th>Nota</th><th>Endereço</th></tr></thead>
+          <tbody id="empresas-body"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button id="prev" class="ghost">‹ Anterior</button>
+        <span id="page-info" class="muted"></span>
+        <button id="next" class="ghost">Próxima ›</button>
+      </div>
+    </section>
+
+    <section id="tab-pessoas" class="tab-panel" hidden>
+      <div class="toolbar">
+        <input id="p-q" type="search" placeholder="Buscar por nome, cargo, empresa ou local">
+        <input id="p-company" type="search" placeholder="Empresa">
+        <input id="p-location" type="search" placeholder="Local">
+        <label class="check"><input id="p-has-email" type="checkbox"> Com e-mail</label>
+        <button id="p-export" class="primary">Exportar CSV</button>
+      </div>
+      <p id="pessoas-msg" class="msg" role="status"></p>
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Nome</th><th>Cargo</th><th>Empresa</th><th>Local</th><th>E-mail</th><th>Perfil</th></tr></thead>
+          <tbody id="pessoas-body"></tbody>
+        </table>
+      </div>
+      <div class="pager">
+        <button id="p-prev" class="ghost">‹ Anterior</button>
+        <span id="p-page-info" class="muted"></span>
+        <button id="p-next" class="ghost">Próxima ›</button>
+      </div>
+    </section>
+
+    <section id="tab-clientes" class="tab-panel" hidden>
+      <div class="card">
+        <h2>Novo cliente</h2>
+        <form id="client-form" class="grid">
+          <label>Nome <input id="c-name" required></label>
+          <label>E-mail <input id="c-email" type="email" required></label>
+          <label>Senha inicial <input id="c-password" minlength="6" required></label>
+          <label>Dias de acesso <input id="c-days" type="number" min="1" value="30" required></label>
+          <button class="primary" type="submit">Criar acesso</button>
+        </form>
+        <p id="client-msg" class="msg" role="status"></p>
+      </div>
+
+      <div class="toolbar">
+        <button id="import-maps" class="primary">Sincronizar Maps</button>
+        <span id="import-msg" class="muted"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Cliente</th><th>E-mail</th><th>Expira</th><th>Situação</th><th>Ações</th></tr></thead>
+          <tbody id="clients-body"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="/static/app.js"></script>
+</body>
+</html>

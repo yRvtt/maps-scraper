@@ -15,6 +15,7 @@ from sqlalchemy.orm import DeclarativeBase, sessionmaker
 REPO_ROOT = Path(__file__).resolve().parent.parent
 DATA_DIR = REPO_ROOT / "data"
 DB_PATH = DATA_DIR / "leads.db"
+APP_WEB_DIR = REPO_ROOT / "app" / "web"
 # The Maps engine writes one CSV per job here; it is the only input we read.
 MAPS_DATA_DIR = REPO_ROOT / "services" / "maps" / ".engine" / "data"
 

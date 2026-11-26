@@ -1,0 +1,428 @@
+"""The portal: one login, one place to read the leads you collected.
+
+Run: python -m app.main            (http://127.0.0.1:8090)
+     python -m app.main create-admin <email> <senha>
+     python -m app.main import-maps
+"""
+
+from __future__ import annotations
+
+import argparse
+import csv
+import io
+from datetime import datetime, timedelta, timezone
+
+from fastapi import Depends, FastAPI, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.staticfiles import StaticFiles
+from sqlalchemy import func, or_, select, text
+from sqlalchemy.orm import Session
+
+from app import auth
+from shared import import_maps
+from shared.db import APP_WEB_DIR, SessionLocal, init_db
+from shared.models import Company, Subscription, Tenant, User, aware, utcnow
+
+app = FastAPI(title="Leads Hub", docs_url=None, redoc_url=None)
+
+
+def get_session():
+    with SessionLocal() as session:
+        yield session
+
+
+def current_user(request: Request, session: Session = Depends(get_session)) -> User:
+    user_id = auth.read_cookie(request.cookies.get(auth.SESSION_COOKIE))
+    user = session.get(User, user_id) if user_id else None
+    if user is None or not user.is_active:
+        raise HTTPException(status_code=401, detail="Faça login para continuar.")
+    return user
+
+
+def current_admin(user: User = Depends(current_user)) -> User:
+    if not user.is_admin:
+        raise HTTPException(status_code=403, detail="Apenas o administrador.")
+    return user
+
+
+def access(session: Session, user: User) -> dict:
+    """Admins never expire; clients need an active tenant and a subscription in date."""
+    if user.is_admin:
+        return {"active": True, "expires_at": None, "tenant": None}
+    tenant = session.get(Tenant, user.tenant_id) if user.tenant_id else None
+    if tenant is None or tenant.status != "active":
+        return {"active": False, "expires_at": None, "tenant": tenant}
+    row = session.execute(
+        select(Subscription)
+        .where(Subscription.tenant_id == tenant.id)
+        .order_by(Subscription.expires_at.desc())
+    ).scalars().first()
+    if row is None or not row.active_at():
+        return {"active": False, "expires_at": row.expires_at if row else None, "tenant": tenant}
+    return {"active": True, "expires_at": row.expires_at, "tenant": tenant}
+
+
+@app.post("/api/login")
+def login(payload: dict, request: Request, session: Session = Depends(get_session)):
+    email = (payload.get("email") or "").strip().lower()
+    password = payload.get("password") or ""
+    user = session.execute(select(User).where(User.email == email)).scalar_one_or_none()
+    if user is None or not user.is_active or not auth.verify_password(password, user.password_hash):
+        raise HTTPException(status_code=401, detail="E-mail ou senha inválidos.")
+    response = JSONResponse({"ok": True})
+    response.set_cookie(auth.SESSION_COOKIE, auth.make_cookie(user.id), **auth.cookie_settings())
+    return response
+
+
+@app.post("/api/logout")
+def logout():
+    response = JSONResponse({"ok": True})
+    response.delete_cookie(auth.SESSION_COOKIE)
+    return response
+
+
+@app.get("/api/me")
+def me(user: User = Depends(current_user), session: Session = Depends(get_session)):
+    state = access(session, user)
+    return {
+        "email": user.email,
+        "role": user.role,
+        "tenant": state["tenant"].name if state["tenant"] else None,
+        "active": state["active"],
+        "expires_at": state["expires_at"].date().isoformat() if state["expires_at"] else None,
+        "totals": {
+            "companies": session.scalar(select(func.count()).select_from(Company)) or 0,
+            "people": (
+                session.execute(text("SELECT count(*) FROM profiles")).scalar() or 0
+                if people_available(session)
+                else 0
+            ),
+        },
+    }
+
+
+def company_filters(query, q: str, category: str, has_email: bool, has_phone: bool):
+    if q:
+        like = f"%{q}%"
+        query = query.where(
+            or_(
+                Company.name.ilike(like),
+                Company.address.ilike(like),
+                Company.category.ilike(like),
+                Company.website.ilike(like),
+            )
+        )
+    if category:
+        query = query.where(Company.category.ilike(f"%{category}%"))
+    if has_email:
+        query = query.where(Company.emails != "")
+    if has_phone:
+        query = query.where(Company.phone != "")
+    return query
+
+
+@app.get("/api/companies")
+def list_companies(
+    q: str = "",
+    category: str = "",
+    has_email: bool = False,
+    has_phone: bool = False,
+    limit: int = 50,
+    offset: int = 0,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    limit = max(1, min(limit, 200))
+    query = company_filters(select(Company), q, category, has_email, has_phone)
+    total = session.scalar(select(func.count()).select_from(query.subquery())) or 0
+    rows = session.execute(
+        query.order_by(Company.name).offset(max(0, offset)).limit(limit)
+    ).scalars().all()
+    return {"total": total, "offset": offset, "items": [row.as_dict() for row in rows]}
+
+
+@app.get("/api/companies/export.csv")
+def export_companies(
+    q: str = "",
+    category: str = "",
+    has_email: bool = False,
+    has_phone: bool = False,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    state = access(session, user)
+    if not state["active"]:
+        raise HTTPException(status_code=403, detail="Assinatura expirada. Renove para exportar.")
+    query = company_filters(select(Company), q, category, has_email, has_phone)
+    rows = session.execute(query.order_by(Company.name)).scalars().all()
+
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(
+        ["nome", "categoria", "endereco", "telefone", "emails", "site", "nota", "avaliacoes", "instagram", "facebook", "linkedin", "maps_url"]
+    )
+    for row in rows:
+        socials = row.socials_dict()
+        writer.writerow(
+            [
+                row.name, row.category, row.address, row.phone, row.emails, row.website,
+                row.rating, row.review_count,
+                socials.get("instagram", ""), socials.get("facebook", ""), socials.get("linkedin", ""),
+                row.maps_url,
+            ]
+        )
+    filename = f"empresas-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')}.csv"
+    return StreamingResponse(
+        iter([buffer.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/api/admin/clients")
+def list_clients(admin: User = Depends(current_admin), session: Session = Depends(get_session)):
+    tenants = session.execute(select(Tenant).order_by(Tenant.name)).scalars().all()
+    items = []
+    for tenant in tenants:
+        sub = session.execute(
+            select(Subscription)
+            .where(Subscription.tenant_id == tenant.id)
+            .order_by(Subscription.expires_at.desc())
+        ).scalars().first()
+        items.append(
+            {
+                "id": tenant.id,
+                "name": tenant.name,
+                "status": tenant.status,
+                "emails": [user.email for user in tenant.users],
+                "expires_at": sub.expires_at.date().isoformat() if sub else None,
+                "active": bool(sub and sub.active_at() and tenant.status == "active"),
+            }
+        )
+    return {"items": items}
+
+
+@app.post("/api/admin/clients")
+def create_client(payload: dict, admin: User = Depends(current_admin), session: Session = Depends(get_session)):
+    name = (payload.get("name") or "").strip()
+    email = (payload.get("email") or "").strip().lower()
+    password = payload.get("password") or ""
+    days = int(payload.get("days") or 30)
+    if not name or not email or len(password) < 6:
+        raise HTTPException(status_code=422, detail="Nome, e-mail e senha (6+ caracteres) são obrigatórios.")
+    if session.execute(select(User).where(User.email == email)).scalar_one_or_none():
+        raise HTTPException(status_code=409, detail="Já existe um usuário com esse e-mail.")
+    tenant = Tenant(name=name)
+    session.add(tenant)
+    session.flush()
+    session.add(User(tenant_id=tenant.id, email=email, password_hash=auth.hash_password(password), role="client"))
+    session.add(Subscription(tenant_id=tenant.id, started_at=utcnow(), expires_at=utcnow() + timedelta(days=days)))
+    session.commit()
+    return {"id": tenant.id}
+
+
+@app.post("/api/admin/clients/{tenant_id}/extend")
+def extend_client(tenant_id: int, payload: dict, admin: User = Depends(current_admin), session: Session = Depends(get_session)):
+    tenant = session.get(Tenant, tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+    days = int(payload.get("days") or 30)
+    now = utcnow()
+    sub = session.execute(
+        select(Subscription).where(Subscription.tenant_id == tenant_id).order_by(Subscription.expires_at.desc())
+    ).scalars().first()
+    base = sub.expires_at if sub and aware(sub.expires_at) > now else now
+    session.add(Subscription(tenant_id=tenant_id, started_at=now, expires_at=base + timedelta(days=days)))
+    session.commit()
+    return {"ok": True}
+
+
+@app.post("/api/admin/clients/{tenant_id}/status")
+def set_client_status(tenant_id: int, payload: dict, admin: User = Depends(current_admin), session: Session = Depends(get_session)):
+    tenant = session.get(Tenant, tenant_id)
+    if tenant is None:
+        raise HTTPException(status_code=404, detail="Cliente não encontrado.")
+    tenant.status = "blocked" if payload.get("blocked") else "active"
+    session.commit()
+    return {"ok": True}
+
+
+@app.post("/api/admin/import-maps")
+def import_maps_now(admin: User = Depends(current_admin), session: Session = Depends(get_session)):
+    return import_maps.run(session)
+
+
+PEOPLE_COLUMNS = (
+    "p.id, p.full_name, p.headline, p.current_role, p.current_company, p.location, "
+    "p.email, p.linkedin_url, p.followers_count, p.connections_count"
+)
+
+
+def people_available(session: Session) -> bool:
+    return (
+        session.execute(
+            text("SELECT 1 FROM sqlite_master WHERE type='table' AND name='profiles'")
+        ).scalar()
+        is not None
+    )
+
+
+def people_where(q: str, company: str, location: str, has_email: bool) -> tuple[str, dict]:
+    clauses: list[str] = []
+    params: dict = {}
+    if q:
+        clauses.append(
+            "(p.full_name LIKE :like OR p.headline LIKE :like OR p.current_company LIKE :like "
+            "OR p.current_role LIKE :like OR p.location LIKE :like)"
+        )
+        params["like"] = f"%{q}%"
+    if company:
+        clauses.append("p.current_company LIKE :company")
+        params["company"] = f"%{company}%"
+    if location:
+        clauses.append("p.location LIKE :location")
+        params["location"] = f"%{location}%"
+    if has_email:
+        clauses.append("p.email IS NOT NULL AND p.email != ''")
+    return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
+
+
+@app.get("/api/people")
+def list_people(
+    q: str = "",
+    company: str = "",
+    location: str = "",
+    has_email: bool = False,
+    limit: int = 50,
+    offset: int = 0,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    limit = max(1, min(limit, 200))
+    if not people_available(session):
+        return {"total": 0, "offset": 0, "items": [], "available": False}
+    where, params = people_where(q, company, location, has_email)
+    total = session.execute(text("SELECT count(*) FROM profiles p" + where), params).scalar() or 0
+    rows = session.execute(
+        text(
+            f"SELECT {PEOPLE_COLUMNS} FROM profiles p{where} "
+            "ORDER BY p.full_name LIMIT :limit OFFSET :offset"
+        ),
+        {**params, "limit": limit, "offset": max(0, offset)},
+    ).mappings().all()
+    items = [
+        {
+            "id": row["id"],
+            "name": row["full_name"],
+            "headline": row["headline"],
+            "role": row["current_role"],
+            "company": row["current_company"],
+            "location": row["location"],
+            "email": row["email"],
+            "url": row["linkedin_url"],
+            "followers": row["followers_count"],
+        }
+        for row in rows
+    ]
+    return {"total": total, "offset": offset, "items": items, "available": True}
+
+
+@app.get("/api/people/export.csv")
+def export_people(
+    q: str = "",
+    company: str = "",
+    location: str = "",
+    has_email: bool = False,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    state = access(session, user)
+    if not state["active"]:
+        raise HTTPException(status_code=403, detail="Assinatura expirada. Renove para exportar.")
+    where, params = people_where(q, company, location, has_email)
+    rows = (
+        session.execute(text(f"SELECT {PEOPLE_COLUMNS} FROM profiles p{where} ORDER BY p.full_name"), params)
+        .mappings()
+        .all()
+        if people_available(session)
+        else []
+    )
+    buffer = io.StringIO()
+    writer = csv.writer(buffer)
+    writer.writerow(["nome", "cargo", "empresa", "local", "email", "headline", "seguidores", "linkedin_url"])
+    for row in rows:
+        writer.writerow(
+            [
+                row["full_name"], row["current_role"], row["current_company"], row["location"],
+                row["email"], row["headline"], row["followers_count"], row["linkedin_url"],
+            ]
+        )
+    filename = f"pessoas-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')}.csv"
+    return StreamingResponse(
+        iter([buffer.getvalue()]),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+@app.get("/")
+def index():
+    return FileResponse(APP_WEB_DIR / "index.html")
+
+
+app.mount("/static", StaticFiles(directory=APP_WEB_DIR), name="static")
+
+
+def _first_run(session: Session) -> None:
+    if session.scalar(select(func.count()).select_from(User)):
+        return
+    email = "admin@local"
+    password = auth.random_password()
+    session.add(User(email=email, password_hash=auth.hash_password(password), role="admin"))
+    session.commit()
+    print(f"[admin criado] email={email} senha={password}  (troque com: python -m app.main passwd <senha>)")
+
+
+def create_admin(email: str, password: str) -> None:
+    init_db()
+    with SessionLocal() as session:
+        existing = session.execute(select(User).where(User.email == email.lower())).scalar_one_or_none()
+        if existing:
+            existing.password_hash = auth.hash_password(password)
+            existing.role = "admin"
+        else:
+            session.add(User(email=email.lower(), password_hash=auth.hash_password(password), role="admin"))
+        session.commit()
+    print(f"admin ok: {email}")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Portal de leads")
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "create-admin", "import-maps"])
+    parser.add_argument("args", nargs="*")
+    parser.add_argument("--host", default="127.0.0.1")
+    parser.add_argument("--port", type=int, default=8090)
+    parsed = parser.parse_args()
+
+    if parsed.command == "create-admin":
+        if len(parsed.args) != 2:
+            parser.error("use: create-admin <email> <senha>")
+        create_admin(*parsed.args)
+        return 0
+    if parsed.command == "import-maps":
+        init_db()
+        with SessionLocal() as session:
+            print(import_maps.run(session))
+        return 0
+
+    import uvicorn
+
+    init_db()
+    with SessionLocal() as session:
+        _first_run(session)
+    uvicorn.run(app, host=parsed.host, port=parsed.port, log_level="info")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

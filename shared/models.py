@@ -7,6 +7,7 @@ different meanings.
 
 from __future__ import annotations
 
+import json
 from datetime import datetime, timezone
 
 from sqlalchemy import DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
@@ -17,6 +18,11 @@ from shared.db import Base
 
 def utcnow() -> datetime:
     return datetime.now(timezone.utc)
+
+
+def aware(moment: datetime) -> datetime:
+    """SQLite returns naive datetimes; compare everything as UTC."""
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
 class Company(Base):
@@ -46,6 +52,25 @@ class Company(Base):
     source: Mapped[str] = mapped_column(String(32), default="maps")
     created_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime, default=utcnow, onupdate=utcnow)
+
+    def socials_dict(self) -> dict:
+        return json.loads(self.socials) if self.socials else {}
+
+    def as_dict(self) -> dict:
+        return {
+            "id": self.id,
+            "name": self.name,
+            "category": self.category,
+            "address": self.address,
+            "phone": self.phone,
+            "emails": self.emails,
+            "website": self.website,
+            "rating": self.rating,
+            "review_count": self.review_count,
+            "socials": self.socials_dict(),
+            "maps_url": self.maps_url,
+            "search_query": self.search_query,
+        }
 
 
 class Tenant(Base):
@@ -95,9 +120,7 @@ class Subscription(Base):
 
     def active_at(self, moment: datetime | None = None) -> bool:
         moment = moment or utcnow()
-        start = self.started_at if self.started_at.tzinfo else self.started_at.replace(tzinfo=timezone.utc)
-        end = self.expires_at if self.expires_at.tzinfo else self.expires_at.replace(tzinfo=timezone.utc)
-        return start <= moment <= end
+        return aware(self.started_at) <= moment <= aware(self.expires_at)
 
 
 class MapImport(Base):

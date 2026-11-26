@@ -97,7 +97,7 @@ def load_settings(env_file: Path | str | None = None, *, override: bool = False)
         load_dotenv(target_env, override=override)
 
     return Settings(
-        database_url=_env_str("DATABASE_URL", "sqlite:///data/linkedin_profiles.db"),
+        database_url=_env_str("DATABASE_URL", "sqlite:///../../data/leads.db"),
         provider=_env_str("PROVIDER", "apify").lower(),
         apify_api_token=_env_str("APIFY_API_TOKEN", ""),
         apify_actor_id=_env_str("APIFY_ACTOR_ID", "harvestapi/linkedin-profile-scraper"),
