@@ -148,8 +148,27 @@ EXTRACT_PROFILE_JS = r"""
 """
 
 
-def _resolve_session_path(raw_path: str) -> Path:
-    p = Path(raw_path)
+def proxy_options(settings: Settings) -> dict[str, Any]:
+    """Proxy residencial da conta: ACCOUNT_PROXY=http://user:pass@host:port."""
+    from urllib.parse import urlparse
+
+    raw = (getattr(settings, "account_proxy", "") or "").strip()
+    if not raw:
+        return {}
+    parsed = urlparse(raw)
+    if not parsed.hostname:
+        return {}
+    proxy: dict[str, Any] = {
+        "server": f"{parsed.scheme or 'http'}://{parsed.hostname}:{parsed.port or 80}"
+    }
+    if parsed.username:
+        proxy["username"] = parsed.username
+    if parsed.password:
+        proxy["password"] = parsed.password
+    return {"proxy": proxy}
+
+
+def _resolve_session_path(raw_path: str) -> Path:    p = Path(raw_path)
     if not p.is_absolute():
         p = (PROJECT_ROOT / p).resolve()
     p.parent.mkdir(parents=True, exist_ok=True)
@@ -362,6 +381,7 @@ class AccountProfileProvider(ProfileProvider):
             context = browser.new_context(
                 storage_state=str(self.session_path),
                 viewport={"width": 1280, "height": 900},
+                **proxy_options(self.settings),
             )
             page = context.new_page()
 
@@ -375,7 +395,17 @@ class AccountProfileProvider(ProfileProvider):
                         )
                         time.sleep(self.settings.account_delay_seconds)
 
-                    response = page.goto(canonical, wait_until="domcontentloaded", timeout=35000)
+                    try:
+                        response = page.goto(canonical, wait_until="domcontentloaded", timeout=35000)
+                    except Exception as exc:
+                        text = str(exc)
+                        if "ERR_TOO_MANY_REDIRECTS" in text or "net::ERR_" in text:
+                            raise QuotaExceededError(
+                                "LinkedIn bloqueou este IP (checagem do Cloudflare/authwall). "
+                                "Use proxy residencial ou rode a coleta na sua maquina. "
+                                f"Detalhe: {text[:80]}"
+                            ) from exc
+                        raise
                     status_code = response.status if response else 200
                     if status_code in (429, 999):
                         raise QuotaExceededError(
