@@ -1,0 +1,152 @@
+"""Importa o dataset público do Kaggle (Proxycurl, 10k perfis BR) para o banco.
+
+Fonte: kaggle.com/datasets/proxycurl/linkedin-dataset-brazil-people-profiles
+Uso:   python -m shared.import_kaggle_br <arquivo.jsonl> [--limit N]
+
+Mapeia o schema da Proxycurl direto para o NormalizedProfile e usa o upsert
+existente, então a dedup por linkedin_url funciona igual à coleta.
+"""
+
+from __future__ import annotations
+
+import argparse
+import json
+import sys
+from pathlib import Path
+
+from shared.db import REPO_ROOT
+
+LINKEDIN_DIR = REPO_ROOT / "services" / "linkedin"
+
+
+def _date(value) -> str | None:
+    if not isinstance(value, dict):
+        return None
+    year = value.get("year")
+    month = value.get("month")
+    if year and month:
+        return f"{year}-{int(month):02d}" if str(month).isdigit() else f"{year} {month}"
+    return str(year) if year else None
+
+
+def build_profile(record: dict):
+    from src.normalizer import (
+        NormalizedEducation,
+        NormalizedExperience,
+        NormalizedProfile,
+    )
+
+    slug = (record.get("public_identifier") or "").strip()
+    if not slug:
+        return None
+    url = f"https://www.linkedin.com/in/{slug}"
+
+    experiences = []
+    for item in record.get("experiences") or []:
+        if not isinstance(item, dict):
+            continue
+        experiences.append(
+            NormalizedExperience(
+                company_name=item.get("company"),
+                company_url=item.get("company_linkedin_profile_url"),
+                title=item.get("title"),
+                location=item.get("location"),
+                start_date=_date(item.get("starts_at")),
+                end_date=_date(item.get("ends_at")),
+                is_current=bool(item.get("ends_at") is None and item.get("starts_at")),
+                description=item.get("description"),
+            )
+        )
+
+    educations = []
+    for item in record.get("education") or []:
+        if not isinstance(item, dict):
+            continue
+        educations.append(
+            NormalizedEducation(
+                school_name=item.get("school"),
+                degree=item.get("degree_name"),
+                field_of_study=item.get("field_of_study"),
+                start_year=str((item.get("starts_at") or {}).get("year") or "") or None,
+                end_year=str((item.get("ends_at") or {}).get("year") or "") or None,
+            )
+        )
+
+    current = next((exp for exp in experiences if exp.is_current), experiences[0] if experiences else None)
+    location = ", ".join(
+        part for part in (record.get("city"), record.get("state"), record.get("country_full_name")) if part
+    ) or None
+
+    return NormalizedProfile(
+        public_id=slug,
+        linkedin_url=url,
+        full_name=record.get("full_name"),
+        first_name=record.get("first_name"),
+        last_name=record.get("last_name"),
+        headline=record.get("headline"),
+        about=record.get("summary"),
+        location=location,
+        country=record.get("country_full_name") or record.get("country"),
+        current_company=current.company_name if current else None,
+        current_role=current.title if current else None,
+        profile_pic_url=record.get("profile_pic_url"),
+        connections_count=record.get("connections"),
+        experiences=experiences,
+        educations=educations,
+        skills=[],
+        source="kaggle:proxycurl-br",
+        tags="kaggle-br",
+    )
+
+
+def run(path: Path, limit: int | None = None) -> tuple[int, int, int]:
+    sys.path.insert(0, str(LINKEDIN_DIR))
+    from src.config import load_settings
+    from src.database import Database
+    from src.repository import upsert_profile
+
+    settings = load_settings()
+    db = Database(settings.resolved_database_url())
+    db.create_tables()
+
+    created = updated = skipped = 0
+    with db.session() as session:
+        with path.open(encoding="utf-8", errors="replace") as handle:
+            for index, line in enumerate(handle):
+                if limit is not None and index >= limit:
+                    break
+                line = line.strip()
+                if not line:
+                    continue
+                try:
+                    record = json.loads(line)
+                    profile = build_profile(record)
+                except Exception:
+                    skipped += 1
+                    continue
+                if profile is None:
+                    skipped += 1
+                    continue
+                try:
+                    _, is_new = upsert_profile(session, profile)
+                except Exception:
+                    skipped += 1
+                    continue
+                created += int(is_new)
+                updated += int(not is_new)
+        session.commit()
+    return created, updated, skipped
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Importa o dataset do Kaggle (Proxycurl BR)")
+    parser.add_argument("file")
+    parser.add_argument("--limit", type=int, default=None)
+    args = parser.parse_args()
+    created, updated, skipped = run(Path(args.file), args.limit)
+    print(f"novos={created} atualizados={updated} ignorados={skipped}")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
