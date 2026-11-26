@@ -259,6 +259,24 @@
           <div class="api-grid" id="search-apis-grid"></div>
         </div>
 
+        <!-- Conexão da conta por cookie (não abre navegador) -->
+        <div class="api-section">
+          <div class="api-section-head">
+            <h2>3. Conta do LinkedIn por cookie</h2>
+            <span>Para servidor sem tela (VPS): cole o cookie <code>li_at</code> do seu navegador. Nada de janela abrindo.</span>
+          </div>
+          <div class="card">
+            <div class="filter-row">
+              <input type="password" id="li-at" class="input input-search" placeholder="li_at (F12 → Application → Cookies → www.linkedin.com)" />
+              <input type="text" id="jsessionid" class="input" placeholder="JSESSIONID (opcional)" />
+              <button class="btn btn-primary btn-sm" id="btn-save-cookie">Salvar sessão</button>
+            </div>
+            <div class="filter-meta">
+              <span>Fica salvo só no servidor. Para apagar, use "Desconectar" na aba Coleta 24/7.</span>
+            </div>
+          </div>
+        </div>
+
         <!-- Grupo 3: Ajustes Avançados (Limites) -->
         <details class="card advanced-box">
           <summary>Ajustes avançados de limites e segurança (opcional)</summary>
@@ -510,6 +528,6 @@
   </div>
 
   <script src="/static/hub.js?v=3"></script>
-  <script src="/static/app.js?v=13"></script>
+  <script src="/static/app.js?v=14"></script>
 </body>
 </html>

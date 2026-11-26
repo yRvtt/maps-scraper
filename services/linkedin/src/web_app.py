@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import logging
 import tempfile
 import threading
@@ -234,6 +235,14 @@ class EnqueueRequest(BaseModel):
 
 class WorkerActionRequest(BaseModel):
     provider: str | None = None
+
+
+class AccountCookieRequest(BaseModel):
+    li_at: str = ""
+    jsessionid: str = ""
+
+
+logger = logging.getLogger(__name__)
 
 
 class CampaignCreateRequest(BaseModel):
@@ -710,6 +719,48 @@ def create_app(env_file: Path | str | None = None, db_override: Database | None 
     def api_worker_run_once(body: WorkerActionRequest | None = None) -> dict[str, Any]:
         provider = body.provider if body else None
         return manager.run_once(_current_settings(), provider_name=provider)
+
+    @app.post("/api/account/cookie")
+    def api_account_cookie(body: AccountCookieRequest) -> dict[str, Any]:
+        """Sessão por cookie: não abre navegador nenhum (funciona em servidor sem tela)."""
+        li_at = body.li_at.strip().strip('"').strip("'")
+        if len(li_at) < 20:
+            raise HTTPException(status_code=422, detail="Cole o valor completo do cookie li_at.")
+        s = _current_settings()
+        prov = AccountProfileProvider(s)
+        cookies = [
+            {
+                "name": "li_at",
+                "value": li_at,
+                "domain": ".linkedin.com",
+                "path": "/",
+                "expires": -1,
+                "httpOnly": True,
+                "secure": True,
+                "sameSite": "None",
+            }
+        ]
+        jsession = body.jsessionid.strip().strip('"').strip("'")
+        if jsession:
+            cookies.append(
+                {
+                    "name": "JSESSIONID",
+                    "value": jsession,
+                    "domain": ".www.linkedin.com",
+                    "path": "/",
+                    "expires": -1,
+                    "httpOnly": False,
+                    "secure": True,
+                    "sameSite": "None",
+                }
+            )
+        prov.session_path.parent.mkdir(parents=True, exist_ok=True)
+        prov.session_path.write_text(
+            json.dumps({"cookies": cookies, "origins": []}), encoding="utf-8"
+        )
+        login_state["last_message"] = "Sessão salva por cookie (sem navegador)."
+        logger.info("Sessão da conta salva por cookie em %s", prov.session_path)
+        return {"connected": True, "saved": str(prov.session_path)}
 
     @app.get("/api/account/status")
     def api_account_status() -> dict[str, Any]:

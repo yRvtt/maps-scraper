@@ -465,7 +465,11 @@ async function triggerAccountLogin() {
     loadApisPage();
     loadOverview();
   } catch (err) {
-    toast(err.message, true);
+    // Servidor sem tela (VPS) não abre navegador: manda para o cookie.
+    switchTab("apis");
+    const field = $("li-at");
+    if (field) field.focus();
+    toast("Navegador indisponível aqui. Cole o cookie li_at na aba APIs & Conexões.", true);
   }
 }
 
@@ -592,6 +596,24 @@ function wireEvents() {
   $("btn-profiles-more").addEventListener("click", () => loadProfiles(true));
   $("btn-goto-apis").addEventListener("click", () => switchTab("apis"));
   $("btn-quick-account-login").addEventListener("click", triggerAccountLogin);
+  const cookieBtn = $("btn-save-cookie");
+  if (cookieBtn) {
+    cookieBtn.addEventListener("click", async () => {
+      try {
+        const res = await api("/api/account/cookie", {
+          method: "POST",
+          body: JSON.stringify({ li_at: $("li-at").value, jsessionid: $("jsessionid").value }),
+        });
+        $("li-at").value = "";
+        $("jsessionid").value = "";
+        toast(res.connected ? "Sessão salva por cookie." : "Não salvou.");
+        loadApisPage();
+        loadOverview();
+      } catch (err) {
+        toast(err.message, true);
+      }
+    });
+  }
 
   // Segmented mode switch
   document.querySelectorAll(".seg-btn").forEach((b) => {

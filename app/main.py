@@ -641,14 +641,16 @@ async def linkedin_proxy(path: str, request: Request, admin: User = Depends(curr
             data = response.read()
             media = response.headers.get("content-type", "application/json")
             disposition = response.headers.get("content-disposition")
+            status = response.status
     except urllib.error.HTTPError as error:
         data = error.read()
         media = error.headers.get("content-type", "application/json")
         disposition = None
+        status = error.code
     except Exception as error:
         raise HTTPException(status_code=503, detail=f"Painel do LinkedIn indisponível: {error}")
     extra = {"content-disposition": disposition} if disposition else {}
-    return Response(content=data, media_type=media, headers=extra)
+    return Response(content=data, status_code=status, media_type=media, headers=extra)
 
 
 app.mount("/static", StaticFiles(directory=APP_WEB_DIR), name="static")
