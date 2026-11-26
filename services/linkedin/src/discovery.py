@@ -33,6 +33,19 @@ EXPANSION_MODIFIERS = (
     "junior",
     "freelancer",
 )
+
+# Tema fixo desta fase: quando os alvos de um tema acabam, o próximo tema é do
+# ecossistema Neo4j — não adianta derivar skill genérica ("Python", "SQL") agora.
+GRAPH_ROOTS = (
+    "Neo4j",
+    "Cypher",
+    "Graph Database",
+    "Knowledge Graph",
+    "Graph Data Science",
+    "Neo4j Aura",
+    "APOC",
+    "Neo4j Bloom",
+)
 from .normalizer import normalize_linkedin_url
 from .providers import (
     AccountProfileProvider,
@@ -505,43 +518,34 @@ def _expand_any(db) -> str | None:
         created = _expand_campaign(db, {**data, "id": 0, "pages_fetched": 1, "max_pages": 1})
         if created:
             return created
-    # Todas as variações dos temas atuais acabaram: puxa um tema novo do que já foi coletado
-    # (skill que aparece em 3+ perfis) e continua até a API de busca zerar.
-    return _root_from_collected_data(db)
+    # Todas as variações dos temas atuais acabaram: puxa o próximo tema do
+    # ecossistema Neo4j e continua até a API de busca zerar.
+    return _next_graph_root(db)
 
 
-def _root_from_collected_data(db) -> str | None:
-    from sqlalchemy import text
-
+def _next_graph_root(db) -> str | None:
+    """Próximo tema fixo (Neo4j, Cypher, Graph Database...) que ainda não foi usado."""
     from .repository import create_campaign
 
     with db.session() as session:
-        rows = session.execute(
-            text(
-                "SELECT s.name, count(*) AS total FROM skills s "
-                "JOIN profile_skills ps ON ps.skill_id = s.id "
-                "GROUP BY s.name HAVING total >= 3 ORDER BY total DESC LIMIT 60"
-            )
-        ).all()
         known = set()
         for campaign in session.query(SearchCampaign).all():
             tags = (campaign.tags or "").strip()
             known.add((tags[len(AUTO_PREFIX) :] if tags.startswith(AUTO_PREFIX) else campaign.keywords).strip().lower())
 
-    for name, _total in rows:
-        skill = (name or "").strip()
-        if not skill or skill.lower() in known:
+    for root in GRAPH_ROOTS:
+        if root.strip().lower() in known:
             continue
         with db.session() as session:
             create_campaign(
                 session,
-                keywords=skill,
-                tags=AUTO_PREFIX + skill,
+                keywords=root,
+                tags=AUTO_PREFIX + root,
                 country_code="br",
                 max_pages=1,
             )
-        logger.info("Tema novo a partir dos perfis coletados: '%s'", skill)
-        return skill
+        logger.info("Tema novo do ecossistema Neo4j: '%s'", root)
+        return root
     return None
 
 

@@ -26,7 +26,7 @@ from src.repository import (
     search_profiles,
     upsert_profile,
 )
-from src.discovery import run_campaign_discovery
+from src.discovery import _next_graph_root, run_campaign_discovery
 from src.models import SearchCampaign
 from src.worker import PipelineWorker
 
@@ -690,3 +690,16 @@ def test_expands_a_new_term_when_every_campaign_is_exhausted(tmp_path: Path) -> 
     with db.session() as session:
         keywords = {c.keywords for c in session.query(SearchCampaign).all()}
     assert "Neo4j developer" in keywords
+
+def test_next_graph_root_keeps_the_neo4j_focus(tmp_path: Path) -> None:
+    db_path = tmp_path / "focus.db"
+    db = Database(f"sqlite:///{db_path.as_posix()}")
+    db.create_tables()
+    with db.session() as session:
+        create_campaign(session, keywords="Neo4j", tags="auto:Neo4j")
+
+    first = _next_graph_root(db)
+    second = _next_graph_root(db)
+
+    assert first == "Cypher"
+    assert second == "Graph Database"
