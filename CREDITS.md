@@ -2,7 +2,7 @@
 
 This page lists who built what in the Google Maps Scraper Kit, and the licenses of the parts it uses.
 
-The kit, its Google Maps engine (`engine/`), the scripts, the skill and the slash commands are designed
+The kit, its Google Maps engine (`services/maps/engine/`), the scripts, the skill and the slash commands are designed
 and built by Mahan ([@Mahanaicoach](https://github.com/Mahanaicoach)). From the first release after
 v2.3.2 they are licensed under the AGPL-3.0 (see [LICENSE](LICENSE)), with a commercial licence
 available (see [COMMERCIAL.md](COMMERCIAL.md)).
@@ -29,9 +29,9 @@ https://github.com/gosom/google-maps-scraper
 
 ## Chrome for Testing
 
-On a machine with no Chrome, Chromium, Edge or Brave, `scripts/engine.py start` downloads Google's
+On a machine with no Chrome, Chromium, Edge or Brave, `services/maps/scripts/engine.py start` downloads Google's
 [Chrome for Testing](https://googlechromelabs.github.io/chrome-for-testing/) headless shell, pinned by
-version and SHA-256 in `engine/browser.py`. It is Google's build of Chrome, made from the open-source
+version and SHA-256 in `services/maps/engine/browser.py`. It is Google's build of Chrome, made from the open-source
 Chromium project. This repository does not contain or redistribute it: it comes from Google's servers
 straight into `.engine/` on your machine, under Google's terms for Chrome (its `ABOUT` file) and the
 open-source licenses listed in its `LICENSE.headless_shell` file. The Docker image installs Debian's
@@ -42,19 +42,19 @@ open-source licenses listed in its `LICENSE.headless_shell` file. The Docker ima
 The web UI's Where box offers only real places: about 168,000 cities and towns of more than 1,000
 people (name, region, country, coordinates), from the [GeoNames](https://www.geonames.org/)
 `cities1000` dump, licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
-`engine/presets/cities.tsv.gz` is that data, cut to those five fields, one row per city label.
+`services/maps/engine/presets/cities.tsv.gz` is that data, cut to those five fields, one row per city label.
 
 The What box offers a hand-picked list of popular business types for this kit
-(`engine/presets/business-types.json`), then Google's business category names (4,053, US English)
+(`services/maps/engine/presets/business-types.json`), then Google's business category names (4,053, US English)
 from [lobstrio/google-business-categories](https://github.com/lobstrio/google-business-categories)
 by lobstr.io. Your browser loads that list from GitHub at runtime, pinned to one commit in
-`engine/serve.py`, and caches it for 30 days. This repository does not contain or redistribute it,
+`services/maps/engine/serve.py`, and caches it for 30 days. This repository does not contain or redistribute it,
 because that repository has no license file. Until the browser has fetched it once, the box offers the kit's own list only.
 
 ## Website signals adapted from OpenLeadFinder
 
 The `--tech` detection patterns, the intent score and the obfuscated-email patterns in
-`scripts/scrape.py`, and its private-address guard, are adapted from OpenLeadFinder, Mahan's
+`services/maps/scripts/scrape.py`, and its private-address guard, are adapted from OpenLeadFinder, Mahan's
 self-hosted lead finder. Those parts were taken from it under the MIT License, Copyright (c) 2026
 OpenLeadFinder contributors, with the license text below.
 

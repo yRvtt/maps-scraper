@@ -22,7 +22,7 @@ or high-contrast and magnified displays.
 ## Known limitations
 
 - Docker Desktop's own interface is outside this project's control and may have accessibility gaps.
-  Docker is optional (`python3 scripts/engine.py start` runs the engine without it), and every Docker
+  Docker is optional (`python3 services/maps/scripts/engine.py start` runs the engine without it), and every Docker
   step in [SETUP.md](SETUP.md) can be done from the command line instead.
 - Scraped data comes from Google Maps as listed. The kit does not fix missing or unclear fields in
   the source listings.

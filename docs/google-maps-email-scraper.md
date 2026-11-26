@@ -21,8 +21,8 @@ When the crawl ends, the script prints one found-rate line: how many businesses 
 Start the engine once, then run a search with `--city` so you can skip coordinates:
 
 ```bash
-python3 scripts/engine.py start
-python3 scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --depth 5
+python3 services/maps/scripts/engine.py start
+python3 services/maps/scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --depth 5
 ```
 
 With Docker, `docker compose up -d` starts the same engine instead of the first line. On Windows, use `py` in place of `python3`.
@@ -30,8 +30,8 @@ With Docker, `docker compose up -d` starts the same engine instead of the first 
 Check homepages only for a quicker run, or skip emails entirely for the fastest run:
 
 ```bash
-python3 scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --no-deep-emails
-python3 scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --no-email
+python3 services/maps/scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --no-deep-emails
+python3 services/maps/scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --no-email
 ```
 
 The CSV lands in `results-<short job id>.csv` unless you pass `--out`.

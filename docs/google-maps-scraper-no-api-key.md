@@ -7,7 +7,7 @@ It drives a headless browser against the public Google Maps site and returns a C
 
 The kit never calls the Google Maps Platform or the Places API. So there is no key to create and no API quota or billing to manage.
 
-Instead, the engine opens Google Maps the way a browser does. The engine is the kit's own, in `engine/`: Python and a headless Chrome on your own machine. It searches, scrolls the result list and reads the listings Google Maps sends the page. The kit then trims the output to the 8 lead fields: name, phone, email, website, category, address, rating and review count. Review counts work headless: each tab uses Chrome's user agent with `HeadlessChrome` replaced by `Chrome` ([SETUP §3](../SETUP.md#review-counts-hours-and-reviews)).
+Instead, the engine opens Google Maps the way a browser does. The engine is the kit's own, in `services/maps/engine/`: Python and a headless Chrome on your own machine. It searches, scrolls the result list and reads the listings Google Maps sends the page. The kit then trims the output to the 8 lead fields: name, phone, email, website, category, address, rating and review count. Review counts work headless: each tab uses Chrome's user agent with `HeadlessChrome` replaced by `Chrome` ([SETUP §3](../SETUP.md#review-counts-hours-and-reviews)).
 
 City names are turned into coordinates by OpenStreetMap Nominatim, which is free and also needs no key.
 
@@ -16,8 +16,8 @@ City names are turned into coordinates by OpenStreetMap Nominatim, which is free
 ```bash
 git clone https://github.com/Mahanaicoach/google-maps-scraper-kit.git
 cd google-maps-scraper-kit
-python3 scripts/engine.py start
-python3 scripts/scrape.py "plumbers in Phoenix AZ" --city "Phoenix, AZ" --depth 5
+python3 services/maps/scripts/engine.py start
+python3 services/maps/scripts/scrape.py "plumbers in Phoenix AZ" --city "Phoenix, AZ" --depth 5
 ```
 
 You need Python 3.9 or newer (standard library only) and Google Chrome, Chromium, Edge or Brave. With no browser installed, `engine.py start` downloads Chrome for Testing once, about 100 MB, pinned by SHA-256. Prefer Docker? `docker compose up -d` runs the same engine in a container instead of the `engine.py` line. The engine API listens on `127.0.0.1` only, so it is reachable only from your machine.

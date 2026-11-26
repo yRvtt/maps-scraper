@@ -1,16 +1,16 @@
 # The kit's own engine against real Google Maps, once per platform and once in Docker: start it the
-# way a user does, run one small scrape through scripts/scrape.py, and require places back. Runs when
+# way a user does, run one small scrape through services/maps/scripts/scrape.py, and require places back. Runs when
 # the engine or the scripts change, or by hand (Actions > engine-live > Run workflow). Headless and in
 # Docker it also requires Google's full view (review counts, reviews), which the user-agent change in
-# engine/browser.py gets. The logs print counts only: scraped names, phones and emails never reach them.
+# services/maps/engine/browser.py gets. The logs print counts only: scraped names, phones and emails never reach them.
 name: engine-live
 on:
   workflow_dispatch:
   pull_request:
     paths:
-      - "engine/**"
-      - "scripts/engine.py"
-      - "scripts/scrape.py"
+      - "services/maps/engine/**"
+      - "services/maps/scripts/engine.py"
+      - "services/maps/scripts/scrape.py"
       - "Dockerfile"
       - "docker-compose.yml"
       - ".github/workflows/engine-live.yml"
@@ -34,10 +34,10 @@ jobs:
         with:
           python-version: "3.12"
       - name: start the engine (downloads the pinned Chrome only when none is installed)
-        run: python scripts/engine.py start
+        run: python services/maps/scripts/engine.py start
       - name: status, guards and web UI
         run: |
-          python scripts/engine.py status
+          python services/maps/scripts/engine.py status
           test "$(curl -s http://localhost:8080/api/v1/jobs)" = null
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Host: evil.com' http://localhost:8080/api/v1/jobs)" = 421
           test "$(curl -s -o /dev/null -w '%{http_code}' -H 'Origin: https://evil.com' -X POST -d '{}' http://localhost:8080/api/v1/jobs)" = 403
@@ -49,7 +49,7 @@ jobs:
       - name: scrape (depth 2, no email crawl)
         run: |
           start=$(date +%s)
-          python scripts/scrape.py "coffee shops in Austin TX" 30.2672 -97.7431 --depth 2 --no-email --country us --out leads.csv > scrape.log 2>&1 || true
+          python services/maps/scripts/scrape.py "coffee shops in Austin TX" 30.2672 -97.7431 --depth 2 --no-email --country us --out leads.csv > scrape.log 2>&1 || true
           echo "seconds=$(( $(date +%s) - start ))"
           grep -v "^  •" scrape.log | tr '\r' '\n' | grep -v "^  status:" || true
           python - <<'PY'
@@ -61,12 +61,12 @@ jobs:
           PY
       - name: proxy with a username and password (a local test proxy that answers 407 first)
         run: |
-          python engine/test_proxy.py 8191 kit 'p@ss:w0rd' > proxy.log 2>&1 &
+          python services/maps/engine/test_proxy.py 8191 kit 'p@ss:w0rd' > proxy.log 2>&1 &
           sleep 2
-          python scripts/scrape.py "coffee shops in Austin TX" 30.2672 -97.7431 --depth 1 --no-email --max-time 120 \
+          python services/maps/scripts/scrape.py "coffee shops in Austin TX" 30.2672 -97.7431 --depth 1 --no-email --max-time 120 \
             --proxy 'http://kit:p%40ss%3Aw0rd@127.0.0.1:8191' --out proxied.csv > proxied.log 2>&1 || true
           grep -v "^  •" proxied.log | tr '\r' '\n' | grep -v "^  status:" || true
-          python scripts/scrape.py "coffee shops in Austin TX" 30.2672 -97.7431 --depth 1 --no-email --max-time 60 \
+          python services/maps/scripts/scrape.py "coffee shops in Austin TX" 30.2672 -97.7431 --depth 1 --no-email --max-time 60 \
             --proxy 'http://kit:wrong@127.0.0.1:8191' --out refused.csv > refused.log 2>&1 || true
           grep -q "proxy login refused" refused.log
           if grep -q "w0rd" .engine/engine.log; then echo "a proxy password reached the log"; exit 1; fi
@@ -90,14 +90,14 @@ jobs:
             Xvfb :99 -screen 0 1280x900x24 > /dev/null 2>&1 &
             export DISPLAY=:99
           fi
-          python scripts/engine.py restart
+          python services/maps/scripts/engine.py restart
           python .github/live_reviews_check.py window
       - name: engine log (counts only)
         if: always()
         run: cat .engine/engine.log || true
       - name: stop
         if: always()
-        run: python scripts/engine.py stop
+        run: python services/maps/scripts/engine.py stop
   docker:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -108,7 +108,7 @@ jobs:
       - name: scrape (depth 2, no email crawl)
         run: |
           start=$(date +%s)
-          python3 scripts/scrape.py "coffee shops in Austin TX" 30.2672 -97.7431 --depth 2 --no-email --out leads.csv > scrape.log 2>&1 || true
+          python3 services/maps/scripts/scrape.py "coffee shops in Austin TX" 30.2672 -97.7431 --depth 2 --no-email --out leads.csv > scrape.log 2>&1 || true
           echo "seconds=$(( $(date +%s) - start ))"
           grep -v "^  •" scrape.log | tr '\r' '\n' | grep -v "^  status:" || true
           python3 - <<'PY'

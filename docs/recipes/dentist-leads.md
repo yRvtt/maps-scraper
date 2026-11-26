@@ -8,8 +8,8 @@ You get a CSV of dental practices with phone, email, website, address and rating
 Start the engine, then test with one search at the default depth:
 
 ```bash
-python3 scripts/engine.py start
-python3 scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --depth 5
+python3 services/maps/scripts/engine.py start
+python3 services/maps/scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --depth 5
 ```
 
 With Docker, `docker compose up -d` starts the same engine instead of the first line.
@@ -21,7 +21,7 @@ Check the preview and the found-rate line for emails. If the rows look right, wi
 One search stops at about 120 listings. Split the city into a 3 x 3 grid of map tiles:
 
 ```bash
-python3 scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --grid 3
+python3 services/maps/scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --grid 3
 ```
 
 That is 9 jobs, run one at a time. Results are deduped on `place_id`, and rows outside the city box are dropped.
@@ -31,13 +31,13 @@ That is 9 jobs, run one at a time. Results are deduped on `place_id`, and rows o
 Social profiles are on by default. The CSV has `instagram`, `facebook`, `linkedin`, `tiktok`, `youtube` and `x` columns, filled from links on each practice website. Add `--no-socials` if you do not want them:
 
 ```bash
-python3 scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --grid 3 --no-socials
+python3 services/maps/scripts/scrape.py "dentists in Denver CO" --city "Denver, CO" --grid 3 --no-socials
 ```
 
 Want specialists too? The kit ships a ready batch file with dentists, orthodontists, dental hygienists and pediatric dentists in Denver:
 
 ```bash
-python3 scripts/scrape.py --keywords-file examples/queries.example.txt --city "Denver, CO"
+python3 services/maps/scripts/scrape.py --keywords-file examples/queries.example.txt --city "Denver, CO"
 ```
 
 ## Example output

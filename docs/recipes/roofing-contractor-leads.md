@@ -8,8 +8,8 @@ You get a CSV of roofers with phone, email, website, address and rating, free an
 Start the engine, then test with one search at the default depth:
 
 ```bash
-python3 scripts/engine.py start
-python3 scripts/scrape.py "roofing contractors in Phoenix AZ" --city "Phoenix, AZ" --depth 5
+python3 services/maps/scripts/engine.py start
+python3 services/maps/scripts/scrape.py "roofing contractors in Phoenix AZ" --city "Phoenix, AZ" --depth 5
 ```
 
 With Docker, `docker compose up -d` starts the same engine instead of the first line.
@@ -32,7 +32,7 @@ roofers in Phoenix AZ
 Run them as one job:
 
 ```bash
-python3 scripts/scrape.py --keywords-file roofing.txt --city "Phoenix, AZ"
+python3 services/maps/scripts/scrape.py --keywords-file roofing.txt --city "Phoenix, AZ"
 ```
 
 ## Step 3: Cover the whole city
@@ -40,7 +40,7 @@ python3 scripts/scrape.py --keywords-file roofing.txt --city "Phoenix, AZ"
 Each search stops at about 120 listings. Add `--grid 3` to split the city into 9 map tiles, run one at a time, with duplicates removed on `place_id`:
 
 ```bash
-python3 scripts/scrape.py --keywords-file roofing.txt --city "Phoenix, AZ" --grid 3
+python3 services/maps/scripts/scrape.py --keywords-file roofing.txt --city "Phoenix, AZ" --grid 3
 ```
 
 Each of these commands also returns Instagram, Facebook, LinkedIn, TikTok, YouTube and X links found on each website. Add `--no-socials` to skip them.

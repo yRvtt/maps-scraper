@@ -1,17 +1,17 @@
 # Google Maps scraper in Python: the kit's dependency-free CLI
 
-`scripts/scrape.py` is a free Google Maps scraper Python CLI that turns a keyword and a place into a lead CSV, using the standard library by default.
+`services/maps/scripts/scrape.py` is a free Google Maps scraper Python CLI that turns a keyword and a place into a lead CSV, using the standard library by default.
 It drives the kit's own engine running on your machine, so no Maps API key is needed. The default crawl needs no pip install; optional website rendering uses Playwright.
 
 ## Run it
 
-Start the engine, which is the kit's own (`engine/`, Python and a headless Chrome), then call the script:
+Start the engine, which is the kit's own (`services/maps/engine/`, Python and a headless Chrome), then call the script:
 
 ```bash
-python3 scripts/engine.py start
-python3 scripts/scrape.py "gyms in Miami FL" 25.7617 -80.1918 --depth 5
-python3 scripts/scrape.py "cafes in Austin TX" --city "Austin, TX" --depth 5
-python3 scripts/scrape.py --keywords-file examples/queries.example.txt --city "Denver, CO"
+python3 services/maps/scripts/engine.py start
+python3 services/maps/scripts/scrape.py "gyms in Miami FL" 25.7617 -80.1918 --depth 5
+python3 services/maps/scripts/scrape.py "cafes in Austin TX" --city "Austin, TX" --depth 5
+python3 services/maps/scripts/scrape.py --keywords-file examples/queries.example.txt --city "Denver, CO"
 ```
 
 On Windows, run the same commands with `py` in place of `python3`. The engine needs Python 3.9 or newer and an installed Chrome, Chromium, Edge or Brave; with none, `engine.py start` downloads Chrome for Testing once (about 100 MB, pinned by SHA-256). With Docker, `docker compose up -d` runs the same engine in a container instead of the `engine.py` line.

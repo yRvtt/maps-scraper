@@ -50,7 +50,7 @@ iniciar.bat
 ```bash
 cp .env.example .env
 pip install -r requirements-browser.txt    # opcional: Playwright
-python scripts/engine.py start
+python services/maps/scripts/engine.py start
 ```
 
 Acesse **http://localhost:8080** e comece a buscar.
@@ -61,16 +61,16 @@ Acesse **http://localhost:8080** e comece a buscar.
 
 ```bash
 # Busca simples
-py scripts/scrape.py "dentistas em São Paulo" --city "São Paulo, SP" --depth 5
+py services/maps/scripts/scrape.py "dentistas em São Paulo" --city "São Paulo, SP" --depth 5
 
 # Cidade inteira (grid 3x3 = ~1000 resultados)
-py scripts/scrape.py "academias em Curitiba" --city "Curitiba, PR" --grid 3
+py services/maps/scripts/scrape.py "academias em Curitiba" --city "Curitiba, PR" --grid 3
 
 # Com avaliações
-py scripts/scrape.py "restaurantes em Rio de Janeiro" --city "Rio de Janeiro, RJ" --reviews 3
+py services/maps/scripts/scrape.py "restaurantes em Rio de Janeiro" --city "Rio de Janeiro, RJ" --reviews 3
 
 # Sem redes sociais (mais rápido)
-py scripts/scrape.py "advogados em Brasília" --city "Brasília, DF" --no-socials
+py services/maps/scripts/scrape.py "advogados em Brasília" --city "Brasília, DF" --no-socials
 ```
 
 ---
@@ -110,11 +110,11 @@ SCRAPER_API_KEY=           # Proteger com senha (opcional)
 ## 🛠️ Comandos do Engine
 
 ```bash
-py scripts/engine.py start     # Inicia
-py scripts/engine.py stop      # Para
-py scripts/engine.py restart   # Reinicia
-py scripts/engine.py status    # Verifica status
-py scripts/engine.py jobs      # Lista tarefas
+py services/maps/scripts/engine.py start     # Inicia
+py services/maps/scripts/engine.py stop      # Para
+py services/maps/scripts/engine.py restart   # Reinicia
+py services/maps/scripts/engine.py status    # Verifica status
+py services/maps/scripts/engine.py jobs      # Lista tarefas
 ```
 
 ---
@@ -123,8 +123,8 @@ py scripts/engine.py jobs      # Lista tarefas
 
 ```
 maps-scraper/
-├── engine/            # Motor do scraper (servidor, browser, jobs)
-├── scripts/           # CLI (scrape.py, engine.py)
+├── services/maps/engine/            # Motor do scraper (servidor, browser, jobs)
+├── services/maps/scripts/           # CLI (scrape.py, engine.py)
 ├── presets/           # Lista de profissões em pt-BR
 ├── iniciar.bat        # Setup automático Windows
 ├── .env.example       # Config padrão

@@ -1,10 +1,10 @@
-# Runs the kit's own Google Maps engine (engine/serve.py with Debian's Chromium, see Dockerfile).
+# Runs the kit's own Google Maps engine (services/maps/engine/serve.py with Debian's Chromium, see Dockerfile).
 # Serves the web UI and API on http://localhost:8080. Host port: SCRAPER_PORT in .env, default 8080.
 # The port is published on 127.0.0.1 only, so other machines cannot reach it: that localhost binding
 # is the security boundary. Inside the container the engine listens on 0.0.0.0 so Docker can forward
 # to it, and refuses any request whose Host or Origin is not localhost. Do not change the mapping to
 # 0.0.0.0 or a public interface.
-# No Docker? `python3 scripts/engine.py start` runs the same engine directly on this machine.
+# No Docker? `python3 services/maps/scripts/engine.py start` runs the same engine directly on this machine.
 
 services:
   google-maps-scraper:
@@ -22,7 +22,7 @@ services:
     volumes:
       - engine_data:/kit/.engine/data  # jobs and results, kept across restarts and rebuilds
       # Kit 1.x's jobs and results, read-only: the engine imports them once, on its first start
-      # (engine/jobs.py import_kit1). On a new install this volume is empty.
+      # (services/maps/engine/jobs.py import_kit1). On a new install this volume is empty.
       - gmaps_data:/kit/.engine/kit1:ro
 
   # Kit 1.x ran a web front (nginx) under this name, which holds the port. Zero copies here makes

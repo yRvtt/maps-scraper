@@ -32,12 +32,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python scripts/test_scrape.py
-      - run: python engine/test_cdp.py
-      - run: python engine/test_website_browser.py
-      - run: python engine/test_engine.py
-      - run: bash -n scripts/scrape.sh
-      - run: bash scripts/test_update.sh
+      - run: python services/maps/scripts/test_scrape.py
+      - run: python services/maps/engine/test_cdp.py
+      - run: python services/maps/engine/test_website_browser.py
+      - run: python services/maps/engine/test_engine.py
+      - run: bash -n services/maps/scripts/scrape.sh
+      - run: bash services/maps/scripts/test_update.sh
         shell: bash
       - run: python -c "import json; json.load(open('.claude/settings.json'))"
   fresh-install:

@@ -53,7 +53,7 @@ if not exist .env (
 echo.
 echo  [3/3] Iniciando o engine...
 echo.
-py scripts/engine.py start
+py services/maps/scripts/engine.py start
 if %errorlevel% neq 0 (
     echo.
     echo  [ERRO] Falha ao iniciar o engine.

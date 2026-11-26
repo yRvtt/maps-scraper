@@ -20,7 +20,7 @@ Several small MCP servers (all under 10 stars on 2026-11-01) also scrape Google 
 ## What only the kit does, out of the box
 
 - **Enrichment without credits.** Emails, six social networks, an MX check of each email domain (`--verify-emails`, via dns.google, no key), and `--tech`: Meta Pixel, Google Ads tag, analytics, Bing, LinkedIn and TikTok pixels, the site platform (WordPress, Shopify, Wix, Squarespace, Webflow), mobile support and an `intent_score` from 0 to 100. All in code, zero AI tokens, zero paid credits.
-- **No Docker, no Go, no pip.** `python3 scripts/engine.py start` runs the engine with the Chrome you already have. Docker stays optional.
+- **No Docker, no Go, no pip.** `python3 services/maps/scripts/engine.py start` runs the engine with the Chrome you already have. Docker stays optional.
 - **Lead-list workflow flags.** `--no-website` (businesses that still need a site), `--exclude earlier.csv` (a weekly re-run returns only new leads), `--min-rating`, `--min-reviews`, `--has-phone`, `--has-email`, `--limit`, `--fields`.
 - **Hardened local API.** Bound to 127.0.0.1, refuses foreign `Host` (421) and `Origin` (403) headers, 3 MB body cap, strict validation of every job field, CSV formula guard, proxy passwords masked.
 

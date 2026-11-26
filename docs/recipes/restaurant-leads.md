@@ -8,8 +8,8 @@ You get a CSV of food businesses with phone, email, website, address and rating,
 Start the engine, then test with one search at the default depth:
 
 ```bash
-python3 scripts/engine.py start
-python3 scripts/scrape.py "restaurants in Austin TX" --city "Austin, TX" --depth 5
+python3 services/maps/scripts/engine.py start
+python3 services/maps/scripts/scrape.py "restaurants in Austin TX" --city "Austin, TX" --depth 5
 ```
 
 With Docker, `docker compose up -d` starts the same engine instead of the first line.
@@ -21,7 +21,7 @@ Check the preview and the email found-rate line before you scale up.
 Food businesses sit in many Google Maps categories. A search for restaurants may miss cafes and pizza places. Add each term with `--keyword` to run them as one job and one CSV:
 
 ```bash
-python3 scripts/scrape.py "restaurants in Austin TX" --keyword "cafes in Austin TX" \
+python3 services/maps/scripts/scrape.py "restaurants in Austin TX" --keyword "cafes in Austin TX" \
   --keyword "pizza in Austin TX" --city "Austin, TX"
 ```
 
@@ -32,13 +32,13 @@ For a whole city past the ~120 per search cap, add `--grid 3`. It splits the cit
 Google's search results carry no price range at the moment, so `price_range` comes back empty. Qualify with `status` (open or closed now), `open_hours` and `reservations` (table-booking links) instead. `--full` keeps all raw columns, including these three. Weekly opening hours work [headless](../../SETUP.md#review-counts-hours-and-reviews) when Google supplies them:
 
 ```bash
-python3 scripts/scrape.py "restaurants in Austin TX" --city "Austin, TX" --full
+python3 services/maps/scripts/scrape.py "restaurants in Austin TX" --city "Austin, TX" --full
 ```
 
 To keep the file lean, pick your own columns with `--fields` (the six social columns still follow unless you add `--no-socials`):
 
 ```bash
-python3 scripts/scrape.py "restaurants in Austin TX" --city "Austin, TX" \
+python3 services/maps/scripts/scrape.py "restaurants in Austin TX" --city "Austin, TX" \
   --fields "title,phone,emails,website,category,status,open_hours,reservations,review_rating"
 ```
 
