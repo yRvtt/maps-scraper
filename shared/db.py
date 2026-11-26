@@ -28,6 +28,19 @@ def database_url() -> str:
     return os.environ.get("LEADS_DATABASE_URL") or f"sqlite:///{DB_PATH.as_posix()}"
 
 
+def load_env() -> None:
+    """Lê o .env da raiz (sem dependência) sem sobrescrever o que já está no ambiente."""
+    path = REPO_ROOT / ".env"
+    if not path.exists():
+        return
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        line = line.strip()
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        os.environ.setdefault(key.strip(), value.strip().strip('"').strip("'"))
+
+
 engine = create_engine(database_url(), future=True)
 SessionLocal = sessionmaker(bind=engine, expire_on_commit=False)
 

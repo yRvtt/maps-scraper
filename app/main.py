@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import argparse
 import csv
+import hmac
+import os
 import io
 import json
 import urllib.error
@@ -574,6 +576,43 @@ def export_companies_xlsx(
             ]
         )
     return _xlsx_download("empresas", COMPANY_HEADERS, data, COMPANY_WIDTHS, number_cols=(8,))
+
+
+INGEST_FIELDS = (
+    "place_id", "name", "category", "categories", "address", "phone", "emails",
+    "website", "rating", "review_count", "lat", "lon", "socials", "maps_url",
+    "job_id", "search_query", "source",
+)
+
+
+@app.post("/api/ingest/companies")
+def ingest_companies(payload: list[dict], request: Request, session: Session = Depends(get_session)):
+    """Recebida a coleta do Maps (máquina local) e grava no banco da VPS. Idempotente por dedup_key."""
+    expected = os.environ.get("LEADS_INGEST_KEY", "")
+    received = request.headers.get("x-api-key", "")
+    if not expected or not hmac.compare_digest(received, expected):
+        raise HTTPException(status_code=401, detail="Chave de ingestão inválida.")
+    created = updated = skipped = 0
+    for item in payload:
+        key = (item.get("dedup_key") or "").strip()
+        if not key or not (item.get("name") or "").strip():
+            skipped += 1
+            continue
+        company = session.execute(
+            select(Company).where(Company.dedup_key == key)
+        ).scalar_one_or_none()
+        if company is None:
+            company = Company(dedup_key=key)
+            session.add(company)
+            created += 1
+        else:
+            updated += 1
+        for field in INGEST_FIELDS:
+            if field in item and item[field] is not None:
+                setattr(company, field, item[field])
+    session.commit()
+    print(f"[ingest] recebidos={len(payload)} novos={created} atualizados={updated} ignorados={skipped}", flush=True)
+    return {"received": len(payload), "created": created, "updated": updated, "skipped": skipped}
 
 
 @app.get("/")

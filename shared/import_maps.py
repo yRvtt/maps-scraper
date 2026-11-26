@@ -10,13 +10,14 @@ from __future__ import annotations
 
 import argparse
 import csv
+import os
 import json
 from pathlib import Path
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from shared.db import MAPS_DATA_DIR, SessionLocal, init_db
+from shared.db import MAPS_DATA_DIR, SessionLocal, init_db, load_env
 from shared.models import Company, MapImport
 
 SOCIALS = ("instagram", "facebook", "linkedin", "tiktok", "youtube", "x")
@@ -128,7 +129,9 @@ def run(session: Session, data_dir: Path | None = None) -> dict:
 def main() -> int:
     parser = argparse.ArgumentParser(description="Import Maps job CSVs into data/leads.db")
     parser.add_argument("--data-dir", default=None, help="default: services/maps/.engine/data")
+    parser.add_argument("--no-push", action="store_true", help="não envia para a VPS")
     args = parser.parse_args()
+    load_env()
     init_db()
     with SessionLocal() as session:
         totals = run(session, args.data_dir)
@@ -136,6 +139,17 @@ def main() -> int:
         f"files={totals['files']} new={totals['new']} "
         f"updated={totals['updated']} seen={totals['seen']}"
     )
+    # Coleta do Maps é local; o portal é na VPS. Com a chave configurada, publica sozinho.
+    url = os.environ.get("LEADS_INGEST_URL", "")
+    key = os.environ.get("LEADS_INGEST_KEY", "")
+    if not args.no_push and url and key:
+        from shared.push_companies import push
+
+        pushed = push(url, key)
+        print(
+            f"vps: enviadas={pushed['sent']} novos={pushed['created']} "
+            f"atualizados={pushed['updated']}"
+        )
     return 0
 
 

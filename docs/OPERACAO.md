@@ -85,3 +85,20 @@ A coleta continua **aqui** (IP residencial para o Maps). Depois de coletar, publ
 Ele faz snapshot consistente do SQLite, para os serviços da VPS, envia e sobe de novo.
 
 O motor do Maps é local: na VPS a aba **Coletar Maps** responde "motor indisponível" — o resto (empresas, pessoas, clientes, LinkedIn) funciona igual.
+
+## Envio automático das empresas do Maps para a VPS
+
+A coleta do Maps roda aqui e o portal roda na VPS, então o dado precisa viajar.
+O importador já publica sozinho quando o `.env` da raiz tem as duas chaves:
+
+```text
+LEADS_INGEST_URL=https://leadshub.yrvt.com.br
+LEADS_INGEST_KEY=<a mesma do /opt/leadshub/app.env na VPS>
+```
+
+- `python -m shared.import_maps` ? importa o CSV e, no fim, envia tudo para a VPS (upsert por `dedup_key`).
+- `python -m shared.push_companies` ? só o envio (use `--dry-run` para contar).
+- `--no-push` no importador desliga o envio pontual.
+
+Endpoint: `POST /api/ingest/companies` (header `X-API-Key`). Idempotente: rodar duas vezes atualiza, não duplica.
+Na VPS a chave fica em `/opt/leadshub/app.env` (systemd `EnvironmentFile`), nunca no git.

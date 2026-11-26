@@ -9,6 +9,7 @@ from pathlib import Path
 
 TMP = Path(tempfile.mkdtemp(prefix="leads-app-"))
 os.environ["LEADS_DATABASE_URL"] = f"sqlite:///{(TMP / 'test.db').as_posix()}"
+os.environ["LEADS_INGEST_KEY"] = "test-ingest-key"
 
 from fastapi.testclient import TestClient  # noqa: E402
 from sqlalchemy import text  # noqa: E402
@@ -129,6 +130,26 @@ def main() -> int:
     # Blocking a tenant kills access even inside the paid period.
     assert client.post(f"/api/admin/clients/{tenant_id}/status", json={"blocked": True}).status_code == 200
     assert other.get("/api/companies/export.csv").status_code == 403
+
+    # Ingestão do Maps: chave obrigatória, upsert idempotente por dedup_key.
+    payload = [{"dedup_key": "place_id:INGEST1", "name": "Padaria Ingest", "phone": "+55 41 1234"}]
+    assert client.post("/api/ingest/companies", json=payload).status_code == 401
+    assert client.post(
+        "/api/ingest/companies", json=payload, headers={"x-api-key": "errada"}
+    ).status_code == 401
+    first = client.post(
+        "/api/ingest/companies", json=payload, headers={"x-api-key": "test-ingest-key"}
+    )
+    assert first.status_code == 200 and first.json()["created"] == 1, first.text
+    again = client.post(
+        "/api/ingest/companies", json=payload, headers={"x-api-key": "test-ingest-key"}
+    )
+    assert again.json() == {"received": 1, "created": 0, "updated": 1, "skipped": 0}, again.text
+    assert client.post(
+        "/api/ingest/companies",
+        json=[{"name": "sem chave"}],
+        headers={"x-api-key": "test-ingest-key"},
+    ).json()["skipped"] == 1
 
     print("ok portal")
     return 0
