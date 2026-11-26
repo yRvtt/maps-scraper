@@ -1,146 +1,57 @@
-# 🗺️ Maps Scraper
+# Leads Hub
 
-Scraper de Google Maps para geração de leads. Extrai dados de negócios locais como **telefone, e-mail, website, redes sociais, avaliações** e mais — tudo rodando local, sem API key.
+Portal de leads que junta **duas coletas** num só banco e entrega para clientes com assinatura:
 
-![Python](https://img.shields.io/badge/Python-3.9+-3776ab?style=for-the-badge&logo=python&logoColor=white)
-![License](https://img.shields.io/badge/License-AGPL--3.0-green?style=for-the-badge)
-![Status](https://img.shields.io/badge/Status-Funcionando-10b981?style=for-the-badge)
+- **Empresas** — Google Maps (nome, telefone, e-mail, site, nota, redes sociais)
+- **Pessoas** — LinkedIn (perfil, cargo, empresa, local)
+- **Portal** — login, busca, filtros e exportação CSV; área de admin para criar/renovar/bloquear clientes
 
-<p align="center">
-  <img src="assets/screenshot.png" alt="Maps Scraper UI" width="500">
-</p>
+## Estrutura
 
----
+```text
+app/                 portal (FastAPI): login, empresas, pessoas, admin
+  web/               interface (HTML/CSS/JS sem build)
+services/
+  maps/              kit do Google Maps v2.5.1 — motor INTOCADO (AGPL-3.0, ver LICENSE)
+    engine/  scripts/  docs/  .engine/ (dados e jobs, fora do git)
+  linkedin/          pipeline do LinkedIn (FastAPI + SQLAlchemy + providers)
+shared/              banco único, modelos, importadores
+data/                leads.db, exports e DB antigo do LinkedIn (fora do git)
+docs/                ARQUITETURA.md e OPERACAO.md
+```
 
-## ✨ Funcionalidades
-
-| Recurso | Descrição |
-|---------|-----------|
-| 📧 **E-mails** | Extrai e-mails dos sites dos negócios (homepage + páginas de contato) |
-| 📱 **Redes Sociais** | Instagram, Facebook, LinkedIn, TikTok, YouTube e X |
-| ⭐ **Avaliações** | Nota, quantidade de reviews e até 5 avaliações por local |
-| 🔍 **Verificação MX** | Valida se o domínio do e-mail realmente existe |
-| 🌐 **Grid Mode** | Ultrapassa o limite de ~120 resultados do Google Maps |
-| 🖥️ **Web UI** | Interface web limpa em português em `localhost:8080` |
-| 🔌 **Proxies** | Suporte a HTTP, HTTPS e SOCKS5 |
-| 📊 **Exportação** | CSV (leads e completo) e JSON |
-
----
-
-## 🚀 Início Rápido
-
-### Pré-requisitos
-
-- [Python 3.9+](https://www.python.org/downloads/) (marque "Add to PATH" ao instalar)
-- [Google Chrome](https://www.google.com/chrome/) (ou deixe o engine baixar automaticamente)
-
-### Instalação
+## Rodar
 
 ```bash
-git clone https://github.com/yRvtt/maps-scraper.git
-cd maps-scraper
+python -m shared.import_maps          # CSVs do Maps -> data/leads.db
+python -m app.main                    # portal em http://127.0.0.1:8090
 ```
 
-**Windows — um clique:**
-```
-iniciar.bat
-```
+Primeira vez, crie o admin:
 
-**Manual:**
 ```bash
-cp .env.example .env
-pip install -r requirements-browser.txt    # opcional: Playwright
+python -m app.main create-admin voce@exemplo.com sua-senha
+```
+
+Coleta do Maps (inalterado):
+
+```bash
 python services/maps/scripts/engine.py start
+python services/maps/scripts/scrape.py "dentistas em Curitiba" --city "Curitiba, PR" --depth 5
 ```
 
-Acesse **http://localhost:8080** e comece a buscar.
+Depois de cada coleta, clique em **Sincronizar Maps** no portal ou rode `python -m shared.import_maps`.
 
----
-
-## 💻 Uso pelo Terminal
+## Testes
 
 ```bash
-# Busca simples
-py services/maps/scripts/scrape.py "dentistas em São Paulo" --city "São Paulo, SP" --depth 5
-
-# Cidade inteira (grid 3x3 = ~1000 resultados)
-py services/maps/scripts/scrape.py "academias em Curitiba" --city "Curitiba, PR" --grid 3
-
-# Com avaliações
-py services/maps/scripts/scrape.py "restaurantes em Rio de Janeiro" --city "Rio de Janeiro, RJ" --reviews 3
-
-# Sem redes sociais (mais rápido)
-py services/maps/scripts/scrape.py "advogados em Brasília" --city "Brasília, DF" --no-socials
+python -m shared.test_import_maps
+python -m app.test_app
+python services/maps/engine/test_engine.py     # 3 falhas conhecidas, anteriores a esta versão
 ```
 
----
+## Licença
 
-## 📋 Campos Extraídos
-
-| Campo | Exemplo |
-|-------|---------|
-| Nome | Clínica Odonto SP |
-| Telefone | (11) 3456-7890 |
-| E-mail | contato@clinica.com.br |
-| Website | https://clinica.com.br |
-| Categoria | Dentista |
-| Endereço | Rua Augusta, 123 - São Paulo |
-| Avaliação | 4.8 |
-| Nº de Reviews | 342 |
-| Instagram | @clinicasp |
-| Facebook | /clinicasp |
-| LinkedIn | /company/clinicasp |
-| TikTok | @clinicasp |
-| YouTube | /clinicasp |
-| X (Twitter) | @clinicasp |
-
----
-
-## ⚙️ Configuração
-
-Edite o `.env` para customizar:
-
-```env
-SCRAPER_PORT=8080          # Porta do servidor
-SCRAPER_API_KEY=           # Proteger com senha (opcional)
-```
-
----
-
-## 🛠️ Comandos do Engine
-
-```bash
-py services/maps/scripts/engine.py start     # Inicia
-py services/maps/scripts/engine.py stop      # Para
-py services/maps/scripts/engine.py restart   # Reinicia
-py services/maps/scripts/engine.py status    # Verifica status
-py services/maps/scripts/engine.py jobs      # Lista tarefas
-```
-
----
-
-## 📁 Estrutura
-
-```
-maps-scraper/
-├── services/maps/engine/            # Motor do scraper (servidor, browser, jobs)
-├── services/maps/scripts/           # CLI (scrape.py, engine.py)
-├── presets/           # Lista de profissões em pt-BR
-├── iniciar.bat        # Setup automático Windows
-├── .env.example       # Config padrão
-└── docker-compose.yml # Alternativa com Docker
-```
-
----
-
-## 🐳 Docker (alternativa)
-
-```bash
-docker compose up -d
-```
-
----
-
-## 📄 Licença
-
-Este projeto é baseado no [google-maps-scraper-kit](https://github.com/Mahanaicoach/google-maps-scraper-kit) (AGPL-3.0), com UI redesenhada e tradução completa para pt-BR.
+- `app/`, `shared/`, `services/linkedin/`: código seu, sem obrigação de publicar.
+- `services/maps/`: **AGPL-3.0** (v2.5.1, acima da 2.3.2 que era MIT). Fica intocado e roda só na sua máquina; você não distribui o motor nem deixa o cliente operá-lo. Se um dia hospedar o motor para clientes usarem, leia `services/maps/COMMERCIAL.md` antes.
+- Texto completo em [LICENSE](LICENSE), atribuições em `services/maps/CREDITS.md`.

@@ -2,6 +2,13 @@
   "$comment": "Pre-approves the kit's own local commands, exactly as the docs run them, so routine steps need no repeated prompt: the kit's scripts (engine start/stop/status/restart/jobs/delete, scrape.py, scrape.sh, the offline tests) and docker compose in this folder in the exact forms the docs use. Everything else, curl included, asks the user as usual. The PostToolUse hook shows the user the first rows of each file scrape.py saves, as a notice Claude Code does not send to the model (services/maps/scripts/preview_hook.py; the same hook is in .codex/hooks.json, .gemini/settings.json and the skill's frontmatter).",
   "permissions": {
     "allow": [
+      "Bash(python -m app.main)",
+      "Bash(python -m app.main create-admin:*)",
+      "Bash(python -m app.main import-maps)",
+      "Bash(python -m app.test_app)",
+      "Bash(python -m shared.import_maps)",
+      "Bash(python -m shared.test_import_maps)",
+      "Bash(python -m shared.merge_linkedin)",
       "Bash(docker compose up -d)",
       "Bash(docker compose up -d --build)",
       "Bash(docker compose up -d --build --remove-orphans)",

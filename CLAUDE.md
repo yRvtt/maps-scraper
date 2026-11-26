@@ -1,7 +1,20 @@
-# CLAUDE.md: Google Maps Scraper Kit
+# CLAUDE.md: Leads Hub (portal + 2 scrapers)
 
-You are working inside the **Google Maps Scraper Kit**. The kit runs a local Google Maps scraper for
-lead generation, and you drive it for the user.
+This repo is now **two products in one**: the **Leads Hub portal** (`app/`, `shared/`) and the
+**Google Maps Scraper Kit** (`services/maps/`) it wraps, plus the **LinkedIn pipeline**
+(`services/linkedin/`). Read `docs/ARQUITETURA.md` and `docs/OPERACAO.md` before changing anything;
+the decisions there were agreed with the owner and are not up for silent revision.
+
+## Where things live
+- `app/` — portal FastAPI: login, empresas, pessoas, admin de clientes. Run `python -m app.main`.
+- `shared/` — one SQLite database (`data/leads.db`), models, `import_maps`, `merge_linkedin`.
+- `services/maps/` — the kit, **untouched**. Do not edit `services/maps/engine/` or run its tests as a
+  gate for portal work; 3 of its tests fail from the owner's pt-BR UI customisation and failed before.
+- `services/linkedin/` — pipeline do LinkedIn, now writing to the same `data/leads.db`.
+- `data/`, `services/maps/.engine/`, `.env` — out of git. Never print scraped rows.
+
+## You are working inside the Google Maps Scraper Kit (services/maps)
+The kit runs a local Google Maps scraper for lead generation, and you drive it for the user.
 
 ## What the kit is
 The kit's own Google Maps engine (`services/maps/engine/`: Python standard library and a headless Chrome), run on

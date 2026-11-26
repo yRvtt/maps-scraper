@@ -5,3 +5,6 @@ follow it: its rules, hard facts and safety notes apply to every agent, not only
 user asks for businesses, places or lead data, follow the skill at
 `.claude/skills/google-maps-scraper/SKILL.md` and run `services/maps/scripts/scrape.py`; never write API calls from
 memory.
+
+The repo also holds the **Leads Hub portal** (`app/`, `shared/`). Its layout, decisions and runbook are
+in `docs/ARQUITETURA.md` and `docs/OPERACAO.md`; the portal never edits `services/maps/engine/`.

@@ -477,7 +477,7 @@ def build_parser() -> argparse.ArgumentParser:
 
     p_web = sub.add_parser("web", help="Abre o painel web CRM (FastAPI + UI Light Mode)")
     p_web.add_argument("--host", default="127.0.0.1", help="Host de bind (padrao: 127.0.0.1)")
-    p_web.add_argument("--port", type=int, default=8090, help="Porta HTTP (padrao: 8090)")
+    p_web.add_argument("--port", type=int, default=8091, help="Porta HTTP (padrao: 8091)")
     p_web.set_defaults(func=cmd_web)
 
     return parser
@@ -492,7 +492,7 @@ def interactive_menu(env_path: str | None = None) -> int:
         print("\n" + "=" * 60)
         print("  LinkedIn Profile Pipeline - Menu Interativo (Custo Zero)")
         print("=" * 60)
-        print("  [1] Abrir Painel Web CRM (http://127.0.0.1:8090)")
+        print("  [1] Abrir Painel Web CRM (http://127.0.0.1:8091)")
         print("  [2] Ver estatisticas do banco e fila (stats)")
         print("  [3] Adicionar URLs do LinkedIn na fila (enqueue)")
         print("  [4] Importar lista de URLs de arquivo .txt/.csv")
