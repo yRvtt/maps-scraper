@@ -42,3 +42,10 @@ Portal: app/main.py -> lÃª companies e profiles -> login/assinatura -> tela e CS
 
 Gateway de pagamento, proxy residencial, deploy em VPS, API pÃºblica, cruzamento
 empresaâ†”pessoa, polÃ­tica de LGPD (decidido pelo dono), segundo worker.
+
+## Interface única
+
+O portal serve o mesmo front do painel do LinkedIn (pp/web/), com abas próprias para
+Empresas, Coletar Maps e Clientes. Tudo que o front do LinkedIn pede em /api/* é
+proxied pelo portal para 127.0.0.1:8091 com sessão de admin — o cliente nunca fala
+com o serviço interno direto.

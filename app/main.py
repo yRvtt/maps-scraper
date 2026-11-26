@@ -11,12 +11,13 @@ import argparse
 import csv
 import io
 import json
+import urllib.error
 import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
@@ -460,6 +461,37 @@ def export_people(
 @app.get("/")
 def index():
     return FileResponse(APP_WEB_DIR / "index.html", headers={"Cache-Control": "no-store"})
+
+
+@app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
+async def linkedin_proxy(path: str, request: Request, admin: User = Depends(current_admin)):
+    """Everything under /api that the portal does not own goes to the LinkedIn panel (8091)."""
+    url = "http://127.0.0.1:8091/api/" + path
+    if request.url.query:
+        url += "?" + request.url.query
+    body = await request.body()
+    proxy_request = urllib.request.Request(
+        url,
+        data=body or None,
+        method=request.method,
+        headers={
+            "Content-Type": request.headers.get("content-type", "application/json"),
+            "Host": "localhost",
+        },
+    )
+    try:
+        with urllib.request.urlopen(proxy_request, timeout=90) as response:
+            data = response.read()
+            media = response.headers.get("content-type", "application/json")
+            disposition = response.headers.get("content-disposition")
+    except urllib.error.HTTPError as error:
+        data = error.read()
+        media = error.headers.get("content-type", "application/json")
+        disposition = None
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=f"Painel do LinkedIn indisponível: {error}")
+    extra = {"content-disposition": disposition} if disposition else {}
+    return Response(content=data, media_type=media, headers=extra)
 
 
 app.mount("/static", StaticFiles(directory=APP_WEB_DIR), name="static")

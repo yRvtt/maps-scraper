@@ -6,7 +6,7 @@
 |---|---|
 | Portal | `http://127.0.0.1:8090` |
 | Motor do Maps | `http://localhost:8080` (`SCRAPER_PORT` em `services/maps/.env`) |
-| Painel interno do LinkedIn | `http://127.0.0.1:8091` |
+| LinkedIn (backend do Hub) | `http://127.0.0.1:8091` — o Hub já mostra tudo; este é o serviço por trás |
 
 ## Primeira vez
 

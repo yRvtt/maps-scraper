@@ -1,146 +1,509 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="pt-BR">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Leads Hub</title>
-<link rel="stylesheet" href="/static/styles.css?v=5">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Leads Hub - Empresas + Pessoas</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/static/styles.css?v=12" />
 </head>
 <body>
+  <div class="app-shell">
+    <!-- Sidebar limpa com 3 áreas claras -->
+    <aside class="sidebar">
+      <div class="brand">
+        <div class="brand-mark">LH</div>
+        <div class="brand-text">
+          <span class="brand-name">Leads Hub</span>
+          <span class="brand-sub">Maps + LinkedIn</span>
+        </div>
+      </div>
 
-<section id="login" class="login" hidden>
-  <form id="login-form" class="card narrow" novalidate>
-    <h1><span class="dot"></span> Leads Hub</h1>
-    <p class="muted">Entre para acessar as bases.</p>
-    <label>E-mail <input id="login-email" type="text" inputmode="email" autocapitalize="none" autocomplete="username" required></label>
-    <label>Senha <input id="login-password" type="password" autocomplete="current-password" required></label>
-    <button class="primary" type="submit">Entrar</button>
-    <p id="login-msg" class="msg" role="status"></p>
-  </form>
-</section>
+      <nav class="nav-group">
+        <button class="nav-item active" data-tab="collect">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+          <span>Coleta 24/7</span>
+        </button>
+        <button class="nav-item" data-tab="profiles">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Base de Perfis</span>
+          <span class="nav-badge" id="nav-profiles-count">0</span>
+        </button>
+        <button class="nav-item" data-tab="apis">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+          <span>APIs & Conexões</span>
+          <span class="nav-badge badge-green" id="nav-apis-count">0</span>
+        </button>
+      </nav>
 
-<div id="app" hidden>
-  <header>
-    <h1><span class="dot"></span> Leads Hub</h1>
-    <nav>
-      <button class="tab active" data-tab="empresas">Empresas</button>
-      <button class="tab" data-tab="pessoas">Pessoas</button>
-      <button class="tab admin-only" data-tab="coletas" hidden>Coletas</button>
-      <button class="tab admin-only" data-tab="clientes" hidden>Clientes</button>
-    </nav>
-    <div class="who">
-      <span id="who-email" class="muted"></span>
-      <span id="who-plan" class="pill"></span>
-      <button id="logout" class="ghost">Sair</button>
+      <div class="sidebar-divider"></div>
+
+      <nav class="nav-group">
+        <button class="nav-item" data-tab="companies">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 21h18"/><path d="M5 21V7l7-4 7 4v14"/><path d="M9 21v-6h6v6"/></svg>
+          <span>Empresas (Maps)</span>
+          <span class="nav-badge" id="nav-companies-count">0</span>
+        </button>
+        <button class="nav-item hub-admin" data-tab="mapscollect">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>
+          <span>Coletar Maps</span>
+        </button>
+        <button class="nav-item hub-admin" data-tab="clients">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M19 8v6M22 11h-6"/></svg>
+          <span>Clientes</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-divider"></div>
+
+      <button class="nav-action" id="btn-open-import">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>Importar URLs / CSV</span>
+      </button>
+
+      <div class="sidebar-footer">
+        <div class="status-pill" id="sidebar-worker-pill">
+          <span class="status-dot"></span>
+          <span id="sidebar-worker-label">Worker parado</span>
+        </div>
+        <span class="sidebar-hint">Trava custo zero ativa</span>
+      </div>
+    </aside>
+
+    <!-- Conteúdo Principal -->
+    <main class="main-content">
+      <!-- ================= ABA 1: COLETA 24/7 ================= -->
+      <section class="tab-panel active" id="tab-collect">
+        <header class="page-header">
+          <div>
+            <h1>Coleta 24/7</h1>
+            <p>Defina quem você quer encontrar e deixe o sistema buscar e salvar perfis automaticamente.</p>
+          </div>
+          <div class="header-controls">
+            <div class="segmented" role="group" aria-label="Modo de coleta">
+              <button class="seg-btn active" data-mode="auto">Todas as APIs ativas</button>
+              <button class="seg-btn" data-mode="account">Só Conta LinkedIn</button>
+            </div>
+            <button class="btn btn-secondary" id="btn-worker-once">Rodar 1 Lote</button>
+            <button class="btn btn-primary" id="btn-worker-toggle">
+              <svg viewBox="0 0 24 24" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+              <span>Iniciar 24/7</span>
+            </button>
+          </div>
+        </header>
+
+        <!-- Barra de Resumo Simples e Objetiva -->
+        <div class="summary-strip">
+          <div class="summary-stat">
+            <span class="stat-label">Perfis salvos</span>
+            <strong class="stat-num" id="kpi-profiles">0</strong>
+          </div>
+          <div class="summary-stat">
+            <span class="stat-label">Na fila agora</span>
+            <strong class="stat-num" id="kpi-pending">0</strong>
+          </div>
+          <div class="summary-stat">
+            <span class="stat-label">Coletados hoje</span>
+            <strong class="stat-num"><span id="kpi-today">0</span><small> / <span id="kpi-day-limit">35</span></small></strong>
+          </div>
+          <div class="summary-stat summary-apis">
+            <div class="summary-apis-top">
+              <span class="stat-label">APIs ligadas no momento</span>
+              <button class="link-btn" id="btn-goto-apis">Adicionar mais APIs grátis →</button>
+            </div>
+            <div class="active-chips" id="active-apis-chips">
+              <span class="chip">Carregando...</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Alerta contextual quando modo Conta está selecionado sem login -->
+        <div class="callout-bar" id="account-callout" style="display: none;">
+          <div>
+            <strong>Conta LinkedIn não conectada.</strong>
+            <span>Para usar o modo "Só Conta LinkedIn", conecte sua conta manualmente na aba APIs & Conexões.</span>
+          </div>
+          <button class="btn btn-secondary btn-sm" id="btn-quick-account-login">Conectar Conta Agora</button>
+        </div>
+
+        <!-- Grid principal: Alvos (esquerda) + Atividade ao Vivo (direita) -->
+        <div class="workspace-grid">
+          <!-- Card Esquerdo: O que coletar -->
+          <div class="card">
+            <div class="card-head">
+              <div>
+                <h2>O que coletar</h2>
+                <p>Digite a área, cargo ou tecnologia — o sistema busca os perfis sozinho.</p>
+              </div>
+              <span class="pill pill-blue" id="campaigns-count-pill">0 alvos</span>
+            </div>
+
+            <div class="target-form">
+              <input type="text" id="camp-keywords" class="input" placeholder="Ex: Neo4j, Diretor Comercial, Advogado..." />
+              <select id="camp-country" class="input" aria-label="País">
+                <option value="br" selected>Só Brasil</option>
+                <option value="global">Mundo todo</option>
+                <option value="us">Só EUA</option>
+              </select>
+              <input type="text" id="camp-location" class="input" placeholder="Cidade (opcional)" />
+              <input type="text" id="camp-extra" class="input" placeholder="Palavra extra (opcional)" />
+              <button class="btn btn-primary" id="btn-create-campaign">+ Buscar</button>
+            </div>
+
+            <div class="targets-list" id="campaigns-list">
+              <div class="empty-inline">Nenhum alvo cadastrado ainda.</div>
+            </div>
+          </div>
+
+          <!-- Card Direito: Atividade ao Vivo -->
+          <div class="card activity-card">
+            <div class="card-head">
+              <div>
+                <h2>Atividade ao Vivo</h2>
+                <p id="worker-last-message">Pronto para iniciar.</p>
+              </div>
+              <div class="head-actions">
+                <button class="btn btn-ghost btn-xs" id="btn-retry-failed" title="Tentar novamente itens que falharam">Reenfileirar falhas</button>
+                <button class="btn btn-ghost btn-xs" id="btn-clear-logs">Limpar</button>
+              </div>
+            </div>
+            <div class="log-feed" id="log-console"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ABA 2: BASE DE PERFIS ================= -->
+      <section class="tab-panel" id="tab-profiles">
+        <header class="page-header">
+          <div>
+            <h1>Base de Perfis</h1>
+            <p>Pesquise nos perfis já salvos e clique em qualquer pessoa para ver experiências, formação e skills.</p>
+          </div>
+          <div class="header-controls">
+            <button class="btn btn-secondary btn-sm" data-export="xlsx">Exportar Excel</button>
+            <button class="btn btn-ghost btn-sm" data-export="csv">CSV</button>
+            <button class="btn btn-ghost btn-sm" data-export="jsonl">JSONL</button>
+          </div>
+        </header>
+
+        <div class="card filter-card">
+          <div class="filter-row">
+            <input type="text" id="filter-q" class="input input-search" placeholder="Buscar por nome, headline, cargo ou resumo..." />
+            <input type="text" id="filter-company" class="input" placeholder="Empresa" />
+            <input type="text" id="filter-skill" class="input" placeholder="Skill (ex: Neo4j)" />
+            <input type="text" id="filter-location" class="input" placeholder="País ou cidade (ex: Brazil)" />
+            <button class="btn btn-ghost btn-sm" id="btn-clear-filters">Limpar</button>
+          </div>
+          <div class="filter-meta">
+            <span id="profiles-result-count">0 perfis encontrados</span>
+          </div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>Pessoa</th>
+                  <th>Cargo / Headline</th>
+                  <th>Empresa</th>
+                  <th>Local</th>
+                  <th>Skills</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody id="profiles-tbody"></tbody>
+            </table>
+          </div>
+          <div class="empty-state" id="profiles-empty-state">
+            <h3>Nenhum perfil encontrado</h3>
+            <p>Volte na aba <strong>Coleta 24/7</strong>, defina um alvo e clique em <strong>Iniciar 24/7</strong> para preencher seu banco.</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- ================= ABA 3: APIS & CONEXÕES (CLARO E VISUAL) ================= -->
+      <section class="tab-panel" id="tab-apis">
+        <header class="page-header">
+          <div>
+            <h1>APIs & Conexões Grátis</h1>
+            <p>Veja exatamente o que já está conectado (verde) e o que você ainda pode ativar de graça. No modo <strong>Todas as APIs ativas</strong>, todas rodam juntas em rodízio automático.</p>
+          </div>
+          <div class="header-controls">
+            <button class="btn btn-secondary btn-sm" id="btn-check-all-quotas">Verificar Saldos</button>
+          </div>
+        </header>
+
+        <!-- Grupo 1: APIs de Coleta de Perfis -->
+        <div class="api-section">
+          <div class="api-section-head">
+            <h2>1. Coleta de Perfis do LinkedIn</h2>
+            <span>Quanto mais APIs ativas aqui, mais perfis grátis por mês você coleta automaticamente.</span>
+          </div>
+          <div class="api-grid" id="profile-apis-grid"></div>
+        </div>
+
+        <!-- Grupo 2: APIs de Busca no Google -->
+        <div class="api-section">
+          <div class="api-section-head">
+            <h2>2. Busca de Perfis (Encontra os links `/in/...`)</h2>
+            <span>Ative uma ou mais abaixo para achar perfis no Google sem gastar seus créditos de coleta.</span>
+          </div>
+          <div class="api-grid" id="search-apis-grid"></div>
+        </div>
+
+        <!-- Grupo 3: Ajustes Avançados (Limites) -->
+        <details class="card advanced-box">
+          <summary>Ajustes avançados de limites e segurança (opcional)</summary>
+          <div class="advanced-grid">
+            <label class="field">
+              <span>Apify Actor ID</span>
+              <input type="text" id="cfg-actor-id" class="input" />
+            </label>
+            <label class="field">
+              <span>Formato do Actor</span>
+              <select id="cfg-input-mode" class="input">
+                <option value="urls">urls (harvestapi)</option>
+                <option value="profileUrls">profileUrls</option>
+                <option value="startUrls">startUrls</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Teto Apify (US$)</span>
+              <input type="number" step="0.10" id="cfg-max-usd" class="input" />
+            </label>
+            <label class="field">
+              <span>Limite/dia Apify</span>
+              <input type="number" id="cfg-max-day" class="input" />
+            </label>
+            <label class="field">
+              <span>Limite/dia Bright Data</span>
+              <input type="number" id="cfg-bd-max-day" class="input" />
+            </label>
+            <label class="field">
+              <span>Tamanho do lote</span>
+              <input type="number" id="cfg-batch-size" class="input" />
+            </label>
+            <label class="field">
+              <span>Limite/dia Conta</span>
+              <input type="number" id="cfg-acc-max-day" class="input" />
+            </label>
+            <label class="field">
+              <span>Pausa Conta (segundos)</span>
+              <input type="number" id="cfg-acc-delay" class="input" />
+            </label>
+            <label class="field">
+              <span>Navegador da Conta</span>
+              <select id="cfg-acc-headless" class="input">
+                <option value="true">Segundo plano</option>
+                <option value="false">Visível na tela</option>
+              </select>
+            </label>
+          </div>
+          <div class="advanced-footer">
+            <button class="btn btn-primary btn-sm" id="btn-save-limits">Salvar Limites</button>
+          </div>
+        </details>
+      </section>
+      <section class="tab-panel" id="tab-companies">
+        <header class="page-header">
+          <div>
+            <h1>Empresas (Google Maps)</h1>
+            <p>Leads de empresas coletados pelo motor do Maps e gravados no banco do Hub.</p>
+          </div>
+          <div class="header-controls">
+            <button class="btn btn-primary btn-sm" id="hub-export-companies">Exportar CSV</button>
+          </div>
+        </header>
+
+        <div class="card filter-card">
+          <div class="filter-row">
+            <input type="text" id="hub-q" class="input input-search" placeholder="Nome, endere&ccedil;o, categoria ou site" />
+            <input type="text" id="hub-category" class="input" placeholder="Categoria" />
+            <label class="hub-check"><input type="checkbox" id="hub-has-email" /> Com e-mail</label>
+            <label class="hub-check"><input type="checkbox" id="hub-has-phone" /> Com telefone</label>
+          </div>
+          <div class="filter-meta"><span id="hub-companies-count">0 empresas</span></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr><th>Empresa</th><th>Categoria</th><th>Telefone</th><th>E-mail</th><th>Site</th><th>Nota</th><th>Endere&ccedil;o</th></tr>
+              </thead>
+              <tbody id="hub-companies-body"></tbody>
+            </table>
+          </div>
+          <div class="hub-pager">
+            <button class="btn btn-ghost btn-sm" id="hub-prev">Anterior</button>
+            <span id="hub-page-info" class="muted"></span>
+            <button class="btn btn-ghost btn-sm" id="hub-next">Pr&oacute;xima</button>
+          </div>
+        </div>
+        <p id="hub-companies-msg" class="hub-msg"></p>
+      </section>
+
+      <section class="tab-panel" id="tab-mapscollect">
+        <header class="page-header">
+          <div>
+            <h1>Coletar no Maps</h1>
+            <p>Dispara a coleta no motor local e importa o resultado para o banco quando terminar.</p>
+          </div>
+          <div class="header-controls">
+            <button class="btn btn-secondary btn-sm" id="hub-jobs-refresh">Atualizar</button>
+            <button class="btn btn-primary btn-sm" id="hub-import-maps">Importar conclu&iacute;das</button>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="filter-row">
+            <input type="text" id="hub-col-what" class="input input-search" placeholder="Tipo de neg&oacute;cio (ex: Dentistas)" />
+            <input type="text" id="hub-col-where" class="input" placeholder="Cidade (ex: Curitiba, PR)" />
+            <input type="number" id="hub-col-depth" class="input" value="5" min="1" max="20" style="max-width:130px" />
+            <button class="btn btn-primary" id="hub-col-start">Iniciar coleta</button>
+          </div>
+          <div class="filter-meta"><span>Profundidade = lote de ~20 lugares. 5 &asymp; 100 resultados.</span></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Coleta</th><th>Status</th><th>Lugares</th><th>Data</th><th>Erro</th></tr></thead>
+              <tbody id="hub-jobs-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <p id="hub-jobs-msg" class="hub-msg"></p>
+      </section>
+
+      <section class="tab-panel" id="tab-clients">
+        <header class="page-header">
+          <div>
+            <h1>Clientes</h1>
+            <p>Cria o acesso, define a validade e bloqueia quando precisar.</p>
+          </div>
+        </header>
+
+        <div class="card">
+          <div class="filter-row">
+            <input type="text" id="hub-c-name" class="input" placeholder="Nome do cliente" />
+            <input type="email" id="hub-c-email" class="input" placeholder="E-mail de login" />
+            <input type="text" id="hub-c-password" class="input" placeholder="Senha inicial" />
+            <input type="number" id="hub-c-days" class="input" value="30" min="1" style="max-width:120px" />
+            <button class="btn btn-primary" id="hub-c-create">Criar acesso</button>
+          </div>
+          <div class="filter-meta"><span>Dias de acesso a partir de hoje. Cobran&ccedil;a manual.</span></div>
+        </div>
+
+        <div class="card table-card">
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead><tr><th>Cliente</th><th>E-mail</th><th>Expira</th><th>Situa&ccedil;&atilde;o</th><th></th></tr></thead>
+              <tbody id="hub-clients-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <p id="hub-clients-msg" class="hub-msg"></p>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- ================= GAVETA LATERAL: DETALHES DO PERFIL ================= -->
+  <div class="drawer-backdrop" id="drawer-backdrop"></div>
+  <aside class="profile-drawer" id="profile-drawer" aria-hidden="true">
+    <div class="drawer-header">
+      <div>
+        <h2 id="drawer-name">Carregando...</h2>
+        <p id="drawer-headline" class="drawer-subtitle"></p>
+      </div>
+      <button class="icon-btn" id="btn-close-drawer" aria-label="Fechar">✕</button>
     </div>
-  </header>
+    <div class="drawer-body" id="drawer-body"></div>
+  </aside>
 
-  <main>
-    <section id="tab-empresas" class="tab-panel">
-      <div class="toolbar">
-        <input id="q" type="search" placeholder="Buscar por nome, endereço, categoria ou site">
-        <input id="category" type="search" placeholder="Categoria">
-        <label class="check"><input id="has-email" type="checkbox"> Com e-mail</label>
-        <label class="check"><input id="has-phone" type="checkbox"> Com telefone</label>
-        <button id="export" class="primary">Exportar CSV</button>
+  <!-- ================= MODAL SIMPLES: IMPORTAR URLS / CSV / JSON ================= -->
+  <div class="modal-backdrop" id="modal-import">
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <h2>Importar URLs ou Arquivos</h2>
+          <p>Cole links diretos do LinkedIn ou importe uma planilha CSV/JSON.</p>
+        </div>
+        <button class="icon-btn" data-close-modal="modal-import">✕</button>
       </div>
-      <p id="empresas-msg" class="msg" role="status"></p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Nome</th><th>Categoria</th><th>Telefone</th><th>E-mail</th><th>Site</th><th>Nota</th><th>Endereço</th></tr></thead>
-          <tbody id="empresas-body"></tbody>
-        </table>
+      <div class="modal-tabs">
+        <button class="modal-tab active" data-mtab="paste-urls">Colar URLs</button>
+        <button class="modal-tab" data-mtab="upload-urls">Arquivo de URLs</button>
+        <button class="modal-tab" data-mtab="upload-profiles">Perfis prontos (.csv/.json)</button>
       </div>
-      <div class="pager">
-        <button id="prev" class="ghost">‹ Anterior</button>
-        <span id="page-info" class="muted"></span>
-        <button id="next" class="ghost">Próxima ›</button>
-      </div>
-    </section>
+      <div class="modal-body">
+        <div class="mtab-pane active" id="mtab-paste-urls">
+          <label class="field">
+            <span>URLs do LinkedIn (uma por linha)</span>
+            <textarea id="input-urls-textarea" class="input" rows="5" placeholder="https://br.linkedin.com/in/exemplo-1&#10;https://br.linkedin.com/in/exemplo-2"></textarea>
+          </label>
+          <label class="field">
+            <span>Tag (opcional)</span>
+            <input type="text" id="input-urls-tags" class="input" placeholder="ex: neo4j-br" />
+          </label>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" data-close-modal="modal-import">Cancelar</button>
+            <button class="btn btn-primary" id="btn-submit-urls">Adicionar na Fila</button>
+          </div>
+        </div>
 
-    <section id="tab-pessoas" class="tab-panel" hidden>
-      <div class="toolbar">
-        <input id="p-q" type="search" placeholder="Buscar por nome, cargo, empresa ou local">
-        <input id="p-company" type="search" placeholder="Empresa">
-        <input id="p-location" type="search" placeholder="Local">
-        <label class="check"><input id="p-has-email" type="checkbox"> Com e-mail</label>
-        <button id="p-export" class="primary">Exportar CSV</button>
-      </div>
-      <p id="pessoas-msg" class="msg" role="status"></p>
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Nome</th><th>Cargo</th><th>Empresa</th><th>Local</th><th>E-mail</th><th>Perfil</th></tr></thead>
-          <tbody id="pessoas-body"></tbody>
-        </table>
-      </div>
-      <div class="pager">
-        <button id="p-prev" class="ghost">‹ Anterior</button>
-        <span id="p-page-info" class="muted"></span>
-        <button id="p-next" class="ghost">Próxima ›</button>
-      </div>
-    </section>
+        <div class="mtab-pane" id="mtab-upload-urls">
+          <label class="dropzone">
+            <input type="file" id="file-urls-input" accept=".txt,.csv" />
+            <strong id="file-urls-label">Clique para escolher arquivo .txt ou .csv</strong>
+          </label>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" data-close-modal="modal-import">Cancelar</button>
+            <button class="btn btn-primary" id="btn-upload-urls">Enviar para Fila</button>
+          </div>
+        </div>
 
-    <section id="tab-coletas" class="tab-panel" hidden>
-      <div class="card">
-        <h2>Nova coleta no Google Maps</h2>
-        <form id="collect-form" class="grid">
-          <label>Tipo de negócio <input id="col-what" placeholder="Dentistas, Advogados..." required></label>
-          <label>Cidade <input id="col-where" placeholder="Curitiba, PR" required></label>
-          <label>Profundidade <input id="col-depth" type="number" min="1" max="20" value="5"></label>
-          <button class="primary" type="submit">Iniciar coleta</button>
-        </form>
-        <p id="collect-msg" class="msg" role="status"></p>
-        <p class="muted">Profundidade é lote de ~20 lugares. 5 ≈ 100 resultados. Cada coleta usa o seu IP.</p>
+        <div class="mtab-pane" id="mtab-upload-profiles">
+          <label class="dropzone">
+            <input type="file" id="file-profiles-input" accept=".json,.jsonl,.csv" />
+            <strong id="file-profiles-label">Clique para escolher .json, .jsonl ou Connections.csv</strong>
+          </label>
+          <div class="modal-footer">
+            <button class="btn btn-ghost" data-close-modal="modal-import">Cancelar</button>
+            <button class="btn btn-primary" id="btn-upload-profiles">Importar no Banco</button>
+          </div>
+        </div>
       </div>
+    </div>
+  </div>
 
-      <div class="toolbar">
-        <button id="collect-refresh" class="ghost">Atualizar</button>
-        <button id="collect-import" class="primary">Importar concluídas</button>
-        <span id="collect-state" class="muted"></span>
+  <div class="toast-container" id="toast-container"></div>
+
+  <div id="hub-login" class="hub-login" hidden>
+    <form id="hub-login-form" class="card hub-login-card" novalidate>
+      <div class="brand" style="margin-bottom:14px">
+        <div class="brand-mark">LH</div>
+        <div class="brand-text">
+          <span class="brand-name">Leads Hub</span>
+          <span class="brand-sub">Entre para continuar</span>
+        </div>
       </div>
+      <label class="hub-label">E-mail
+        <input id="hub-email" class="input" type="text" inputmode="email" autocapitalize="none" autocomplete="username" />
+      </label>
+      <label class="hub-label">Senha
+        <input id="hub-password" class="input" type="password" autocomplete="current-password" />
+      </label>
+      <button class="btn btn-primary" type="submit" style="width:100%;margin-top:6px">Entrar</button>
+      <p id="hub-login-msg" class="hub-msg"></p>
+    </form>
+  </div>
 
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Coleta</th><th>Status</th><th>Lugares</th><th>Data</th><th>Erro</th></tr></thead>
-          <tbody id="collect-body"></tbody>
-        </table>
-      </div>
-
-      <div class="card" style="margin-top:18px">
-        <h2>LinkedIn</h2>
-        <p class="muted">Campanhas, fila e cotas ficam no painel interno (usa o mesmo banco do portal).</p>
-        <p style="margin-top:10px"><a class="link-btn" href="http://127.0.0.1:8091" target="_blank" rel="noopener">Abrir painel do LinkedIn →</a></p>
-      </div>
-    </section>
-
-    <section id="tab-clientes" class="tab-panel" hidden>
-      <div class="card">
-        <h2>Novo cliente</h2>
-        <form id="client-form" class="grid">
-          <label>Nome <input id="c-name" required></label>
-          <label>E-mail <input id="c-email" type="email" required></label>
-          <label>Senha inicial <input id="c-password" minlength="6" required></label>
-          <label>Dias de acesso <input id="c-days" type="number" min="1" value="30" required></label>
-          <button class="primary" type="submit">Criar acesso</button>
-        </form>
-        <p id="client-msg" class="msg" role="status"></p>
-      </div>
-
-      <div class="toolbar">
-        <button id="import-maps" class="primary">Sincronizar Maps</button>
-        <span id="import-msg" class="muted"></span>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead><tr><th>Cliente</th><th>E-mail</th><th>Expira</th><th>Situação</th><th>Ações</th></tr></thead>
-          <tbody id="clients-body"></tbody>
-        </table>
-      </div>
-    </section>
-  </main>
-</div>
-
-<script src="/static/app.js?v=5"></script>
+  <script src="/static/hub.js?v=1"></script>
+  <script src="/static/app.js?v=12"></script>
 </body>
 </html>
