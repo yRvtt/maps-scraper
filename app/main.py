@@ -10,10 +10,13 @@ from __future__ import annotations
 import argparse
 import csv
 import io
+import json
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_, select, text
 from sqlalchemy.orm import Session
@@ -68,10 +71,99 @@ def login(payload: dict, request: Request, session: Session = Depends(get_sessio
     password = payload.get("password") or ""
     user = session.execute(select(User).where(User.email == email)).scalar_one_or_none()
     if user is None or not user.is_active or not auth.verify_password(password, user.password_hash):
+        agent = (request.headers.get("user-agent") or "")[:70]
+        print(f"[login-falhou] email={email!r} ua={agent!r}", flush=True)
         raise HTTPException(status_code=401, detail="E-mail ou senha inválidos.")
     response = JSONResponse({"ok": True})
     response.set_cookie(auth.SESSION_COOKIE, auth.make_cookie(user.id), **auth.cookie_settings())
     return response
+
+
+@app.get("/auth/enter")
+def enter_with_link(k: str = "", session: Session = Depends(get_session)):
+    """Magic link: logs the admin in without typing the password. Valid for one day."""
+    if not auth.enter_valid(k):
+        raise HTTPException(status_code=403, detail="Link inválido ou expirado. Gere outro.")
+    user = session.execute(
+        select(User).where(User.role == "admin").order_by(User.id)
+    ).scalars().first()
+    if user is None:
+        raise HTTPException(status_code=403, detail="Nenhum administrador cadastrado.")
+    response = RedirectResponse("/", status_code=303)
+    response.set_cookie(auth.SESSION_COOKIE, auth.make_cookie(user.id), **auth.cookie_settings())
+    return response
+
+
+ENGINE_BASE = "http://127.0.0.1:8080"
+
+
+def engine(path: str, method: str = "GET", payload: dict | None = None, timeout: int = 20):
+    """Talk to the Maps engine on localhost. The engine checks the Host header."""
+    request = urllib.request.Request(
+        ENGINE_BASE + path,
+        method=method,
+        data=json.dumps(payload).encode() if payload is not None else None,
+        headers={"Content-Type": "application/json", "Host": "localhost"},
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        body = response.read()
+    return json.loads(body) if body else None
+
+
+@app.get("/api/collect/maps/jobs")
+def collect_jobs(admin: User = Depends(current_admin)):
+    try:
+        jobs = engine("/api/v1/jobs") or []
+    except Exception as error:  # engine parado ou porta diferente
+        return {"engine": False, "error": str(error), "jobs": []}
+    items = [
+        {
+            "id": job.get("ID"),
+            "name": job.get("Name"),
+            "status": job.get("Status"),
+            "date": job.get("Date"),
+            "places": (job.get("Progress") or {}).get("places") or 0,
+            "error": job.get("Error") or "",
+        }
+        for job in jobs
+    ]
+    return {"engine": True, "jobs": items}
+
+
+@app.get("/api/collect/maps/cities")
+def collect_cities(q: str = "", admin: User = Depends(current_admin)):
+    try:
+        return engine("/api/v1/cities?q=" + urllib.parse.quote(q)) or []
+    except Exception:
+        return []
+
+
+@app.post("/api/collect/maps/jobs")
+def collect_create(payload: dict, admin: User = Depends(current_admin)):
+    what = (payload.get("what") or "").strip()
+    where = (payload.get("where") or "").strip()
+    depth = max(1, min(int(payload.get("depth") or 5), 20))
+    if not what or not where:
+        raise HTTPException(status_code=422, detail="Informe o tipo de negócio e a cidade.")
+    body = {
+        "name": f"{what} - {where}"[:200],
+        "keywords": [f"{what} in {where}"],
+        "lang": "pt",
+        "max_time": int(payload.get("max_time") or 600),
+        "depth": depth,
+        "email": True,
+        "socials": True,
+    }
+    try:
+        cities = engine("/api/v1/cities?q=" + urllib.parse.quote(where)) or []
+        if cities:
+            body["lat"] = str(cities[0]["lat"])
+            body["lon"] = str(cities[0]["lon"])
+            body["country"] = (cities[0].get("country") or "br").lower()
+        created = engine("/api/v1/jobs", "POST", body)
+    except Exception as error:
+        raise HTTPException(status_code=503, detail=f"Motor do Maps indisponível: {error}")
+    return {"id": created.get("id") if created else None}
 
 
 @app.post("/api/logout")
@@ -367,7 +459,7 @@ def export_people(
 
 @app.get("/")
 def index():
-    return FileResponse(APP_WEB_DIR / "index.html")
+    return FileResponse(APP_WEB_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
 
 app.mount("/static", StaticFiles(directory=APP_WEB_DIR), name="static")
@@ -398,7 +490,7 @@ def create_admin(email: str, password: str) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="Portal de leads")
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "create-admin", "import-maps"])
+    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "create-admin", "import-maps", "login-link"])
     parser.add_argument("args", nargs="*")
     parser.add_argument("--host", default="127.0.0.1")
     parser.add_argument("--port", type=int, default=8090)
@@ -413,6 +505,13 @@ def main() -> int:
         init_db()
         with SessionLocal() as session:
             print(import_maps.run(session))
+        return 0
+    if parsed.command == "login-link":
+        init_db()
+        token = auth.enter_token()
+        print(f"PC:    http://127.0.0.1:{parsed.port}/auth/enter?k={token}")
+        print(f"QR:    qualquer host do portal + /auth/enter?k={token}")
+        print("vale ate a meia-noite de hoje")
         return 0
 
     import uvicorn

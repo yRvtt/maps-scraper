@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Leads Hub</title>
-<link rel="stylesheet" href="/static/styles.css">
+<link rel="stylesheet" href="/static/styles.css?v=5">
 </head>
 <body>
 
 <section id="login" class="login" hidden>
-  <form id="login-form" class="card narrow">
+  <form id="login-form" class="card narrow" novalidate>
     <h1><span class="dot"></span> Leads Hub</h1>
     <p class="muted">Entre para acessar as bases.</p>
-    <label>E-mail <input id="login-email" type="email" autocomplete="username" required></label>
+    <label>E-mail <input id="login-email" type="text" inputmode="email" autocapitalize="none" autocomplete="username" required></label>
     <label>Senha <input id="login-password" type="password" autocomplete="current-password" required></label>
     <button class="primary" type="submit">Entrar</button>
     <p id="login-msg" class="msg" role="status"></p>
@@ -25,6 +25,7 @@
     <nav>
       <button class="tab active" data-tab="empresas">Empresas</button>
       <button class="tab" data-tab="pessoas">Pessoas</button>
+      <button class="tab admin-only" data-tab="coletas" hidden>Coletas</button>
       <button class="tab admin-only" data-tab="clientes" hidden>Clientes</button>
     </nav>
     <div class="who">
@@ -79,6 +80,39 @@
       </div>
     </section>
 
+    <section id="tab-coletas" class="tab-panel" hidden>
+      <div class="card">
+        <h2>Nova coleta no Google Maps</h2>
+        <form id="collect-form" class="grid">
+          <label>Tipo de negócio <input id="col-what" placeholder="Dentistas, Advogados..." required></label>
+          <label>Cidade <input id="col-where" placeholder="Curitiba, PR" required></label>
+          <label>Profundidade <input id="col-depth" type="number" min="1" max="20" value="5"></label>
+          <button class="primary" type="submit">Iniciar coleta</button>
+        </form>
+        <p id="collect-msg" class="msg" role="status"></p>
+        <p class="muted">Profundidade é lote de ~20 lugares. 5 ≈ 100 resultados. Cada coleta usa o seu IP.</p>
+      </div>
+
+      <div class="toolbar">
+        <button id="collect-refresh" class="ghost">Atualizar</button>
+        <button id="collect-import" class="primary">Importar concluídas</button>
+        <span id="collect-state" class="muted"></span>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead><tr><th>Coleta</th><th>Status</th><th>Lugares</th><th>Data</th><th>Erro</th></tr></thead>
+          <tbody id="collect-body"></tbody>
+        </table>
+      </div>
+
+      <div class="card" style="margin-top:18px">
+        <h2>LinkedIn</h2>
+        <p class="muted">Campanhas, fila e cotas ficam no painel interno (usa o mesmo banco do portal).</p>
+        <p style="margin-top:10px"><a class="link-btn" href="http://127.0.0.1:8091" target="_blank" rel="noopener">Abrir painel do LinkedIn →</a></p>
+      </div>
+    </section>
+
     <section id="tab-clientes" class="tab-panel" hidden>
       <div class="card">
         <h2>Novo cliente</h2>
@@ -107,6 +141,6 @@
   </main>
 </div>
 
-<script src="/static/app.js"></script>
+<script src="/static/app.js?v=5"></script>
 </body>
 </html>

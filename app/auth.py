@@ -68,5 +68,15 @@ def random_password(length: int = 12) -> str:
     return secrets.token_urlsafe(length)
 
 
+def enter_token() -> str:
+    """A one-day link token, printed by `python -m app.main login-link`."""
+    day = time.strftime("%Y-%m-%d")
+    return hmac.new(_secret(), f"enter:{day}".encode(), hashlib.sha256).hexdigest()[:32]
+
+
+def enter_valid(value: str) -> bool:
+    return hmac.compare_digest(enter_token(), value)
+
+
 def cookie_settings() -> dict:
     return {"httponly": True, "samesite": "lax", "max_age": SESSION_DAYS * 86400, "path": "/"}

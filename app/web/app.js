@@ -262,6 +262,7 @@ document.querySelectorAll(".tab").forEach((tab) =>
     document.querySelectorAll(".tab-panel").forEach((panel) => (panel.hidden = panel.id !== "tab-" + tab.dataset.tab));
     if (tab.dataset.tab === "clientes") loadClients();
     if (tab.dataset.tab === "pessoas") loadPeople();
+    if (tab.dataset.tab === "coletas") loadCollect();
   })
 );
 
@@ -290,6 +291,64 @@ $("p-has-email").addEventListener("change", onPeopleFilter);
 $("p-prev").addEventListener("click", () => { peopleState.offset = Math.max(0, peopleState.offset - peopleState.limit); loadPeople(); });
 $("p-next").addEventListener("click", () => { peopleState.offset += peopleState.limit; loadPeople(); });
 $("p-export").addEventListener("click", exportPeople);
+
+async function loadCollect() {
+  try {
+    const data = await api("GET", "/api/collect/maps/jobs");
+    const body = $("collect-body");
+    body.replaceChildren();
+    $("collect-state").textContent = data.engine ? "" : "motor do Maps parado (python services/maps/scripts/engine.py start)";
+    if (!data.engine) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">Motor do Maps não está respondendo em http://localhost:8080.</td></tr>';
+      return;
+    }
+    if (!data.jobs.length) {
+      body.innerHTML = '<tr><td colspan="5" class="empty">Nenhuma coleta ainda.</td></tr>';
+      return;
+    }
+    const labels = { pending: "aguardando", working: "em andamento", ok: "concluída", failed: "falhou" };
+    for (const job of data.jobs) {
+      const tr = document.createElement("tr");
+      const when = job.date ? new Date(job.date) : null;
+      tr.innerHTML = `
+        <td>${esc(job.name)}</td>
+        <td><span class="pill ${job.status === "ok" ? "ok" : job.status === "failed" ? "bad" : ""}">${labels[job.status] || esc(job.status)}</span></td>
+        <td>${job.places || 0}</td>
+        <td>${when && !isNaN(when) ? when.toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" }) : ""}</td>
+        <td class="wrap">${esc(job.error)}</td>`;
+      body.appendChild(tr);
+    }
+  } catch (e) {
+    say("collect-msg", e.message, "bad");
+  }
+}
+
+$("collect-form").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  say("collect-msg", "Criando coleta...");
+  try {
+    await api("POST", "/api/collect/maps/jobs", {
+      what: $("col-what").value,
+      where: $("col-where").value,
+      depth: Number($("col-depth").value) || 5,
+    });
+    say("collect-msg", "Coleta iniciada. O resultado aparece aqui quando terminar (alguns minutos).", "ok");
+    loadCollect();
+  } catch (e) {
+    say("collect-msg", e.message, "bad");
+  }
+});
+
+$("collect-refresh").addEventListener("click", loadCollect);
+$("collect-import").addEventListener("click", async () => {
+  try {
+    const totals = await api("POST", "/api/admin/import-maps");
+    say("collect-msg", `importados: ${totals.new} novos, ${totals.updated} atualizados (${totals.files} arquivos)`, "ok");
+    loadCompanies();
+  } catch (e) {
+    say("collect-msg", e.message, "bad");
+  }
+});
 
 $("client-form").addEventListener("submit", async (event) => {
   event.preventDefault();
