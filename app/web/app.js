@@ -118,12 +118,28 @@ function toast(msg, isError = false) {
   setTimeout(() => el.remove(), 4000);
 }
 
+function detailText(data, status) {
+  const detail = data && data.detail;
+  if (typeof detail === "string") return detail;
+  if (Array.isArray(detail)) {
+    return detail
+      .map((item) => (item && (item.msg || item.detail)) || JSON.stringify(item))
+      .join("; ");
+  }
+  if (detail) return JSON.stringify(detail);
+  return typeof data === "string" && data.trim() ? data : `HTTP ${status}`;
+}
+
 async function api(url, options = {}) {
-  const resp = await fetch(url, options);
+  const opts = { credentials: "same-origin", ...options };
+  if (typeof opts.body === "string" && !opts.headers) {
+    opts.headers = { "Content-Type": "application/json" };
+  }
+  const resp = await fetch(url, opts);
   const isJson = (resp.headers.get("content-type") || "").includes("application/json");
   const data = isJson ? await resp.json() : await resp.text();
   if (!resp.ok) {
-    throw new Error((data && data.detail) || (typeof data === "string" ? data : `HTTP ${resp.status}`));
+    throw new Error(detailText(data, resp.status));
   }
   return data;
 }
