@@ -649,4 +649,44 @@ def test_campaign_stops_at_max_pages(tmp_path: Path) -> None:
     assert result is not None
     assert result.pages_run == 0
     assert result.urls_found == 0
-    assert "ja coletadas" in result.message
+    assert "esgotado" in result.message
+
+def test_exhausted_campaign_creates_a_new_term(tmp_path: Path) -> None:
+    db_path = tmp_path / "expand.db"
+    db = Database(f"sqlite:///{db_path.as_posix()}")
+    db.create_tables()
+    settings = _make_settings(db_path, provider="mock")
+    with db.session() as session:
+        camp = create_campaign(session, keywords="Neo4j", location=None, max_pages=1)
+        camp_id = camp.id
+    with db.session() as session:
+        session.get(SearchCampaign, camp_id).pages_fetched = 1
+
+    first = run_campaign_discovery(db, settings, provider_name="mock", campaign_id=camp_id)
+    second = run_campaign_discovery(db, settings, provider_name="mock", campaign_id=camp_id)
+
+    assert "Novo alvo criado: 'Neo4j developer'" in first.message
+    assert "Novo alvo criado: 'Neo4j engineer'" in second.message
+
+    with db.session() as session:
+        keywords = {c.keywords for c in session.query(SearchCampaign).all()}
+    assert {"Neo4j", "Neo4j developer", "Neo4j engineer"} <= keywords
+
+def test_expands_a_new_term_when_every_campaign_is_exhausted(tmp_path: Path) -> None:
+    db_path = tmp_path / "expand_any.db"
+    db = Database(f"sqlite:///{db_path.as_posix()}")
+    db.create_tables()
+    settings = _make_settings(db_path, provider="mock")
+    with db.session() as session:
+        camp = create_campaign(session, keywords="Neo4j", location=None, max_pages=1)
+        camp_id = camp.id
+    with db.session() as session:
+        session.get(SearchCampaign, camp_id).pages_fetched = 1
+
+    result = run_campaign_discovery(db, settings, provider_name="mock")
+
+    assert result is not None
+    assert "novo alvo criado: 'Neo4j developer'" in result.message
+    with db.session() as session:
+        keywords = {c.keywords for c in session.query(SearchCampaign).all()}
+    assert "Neo4j developer" in keywords

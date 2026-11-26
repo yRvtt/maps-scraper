@@ -12,6 +12,27 @@ import httpx
 from .config import Settings
 from .database import Database
 from .models import SearchCampaign, utcnow
+
+# Termos derivados usados quando um alvo satura (ver _expand_campaign).
+AUTO_PREFIX = "auto:"
+EXPANSION_MODIFIERS = (
+    "developer",
+    "engineer",
+    "analyst",
+    "architect",
+    "consultant",
+    "specialist",
+    "manager",
+    "data engineer",
+    "backend",
+    "remote",
+    "brasil",
+    "sao paulo",
+    "senior",
+    "pleno",
+    "junior",
+    "freelancer",
+)
 from .normalizer import normalize_linkedin_url
 from .providers import (
     AccountProfileProvider,
@@ -419,6 +440,111 @@ def discover_via_mock(keywords: str, location: str | None = None, page_num: int 
     return [f"https://www.linkedin.com/in/{slug_base}-p{page_num}-{i}" for i in range(1, count + 1)]
 
 
+def _expand_campaign(db, camp_data: dict) -> str | None:
+    """Cria o proximo alvo derivado (mesmo tema, termo novo) ate acabar as variacoes.
+
+    É o que mantem a coleta rodando depois que o termo original satura: Tavily nao
+    pagina, entao a unica forma de achar gente nova é mudar a consulta.
+    """
+    from .repository import create_campaign
+
+    tags = (camp_data.get("tags") or "").strip()
+    root = tags[len(AUTO_PREFIX) :] if tags.startswith(AUTO_PREFIX) else camp_data["keywords"]
+    marker = AUTO_PREFIX + root
+    with db.session() as session:
+        used = {camp_data["keywords"].strip().lower()}
+        used.update(
+            campaign.keywords.strip().lower()
+            for campaign in session.query(SearchCampaign).filter(SearchCampaign.tags == marker).all()
+        )
+        for modifier in EXPANSION_MODIFIERS:
+            candidate = f"{root} {modifier}"
+            if candidate.lower() in used:
+                continue
+            create_campaign(
+                session,
+                keywords=candidate,
+                location=camp_data["location"],
+                extra_terms=camp_data["extra_terms"],
+                tags=marker,
+                country_code=camp_data["country_code"],
+                max_pages=1,
+            )
+            return candidate
+    return None
+
+
+def _expand_any(db) -> str | None:
+    """Tenta derivar um termo novo a partir de qualquer tema já cadastrado."""
+    with db.session() as session:
+        campaigns = (
+            session.query(SearchCampaign)
+            .filter(SearchCampaign.enabled.is_(True))
+            .order_by(SearchCampaign.last_run_at.desc(), SearchCampaign.id.desc())
+            .limit(80)
+            .all()
+        )
+        snapshot = [
+            {
+                "keywords": c.keywords,
+                "location": c.location,
+                "extra_terms": c.extra_terms,
+                "tags": c.tags,
+                "country_code": c.country_code,
+            }
+            for c in campaigns
+        ]
+
+    seen: set[str] = set()
+    for data in snapshot:
+        tags = (data["tags"] or "").strip()
+        root = tags[len(AUTO_PREFIX) :] if tags.startswith(AUTO_PREFIX) else data["keywords"]
+        if root in seen:
+            continue
+        seen.add(root)
+        created = _expand_campaign(db, {**data, "id": 0, "pages_fetched": 1, "max_pages": 1})
+        if created:
+            return created
+    # Todas as variações dos temas atuais acabaram: puxa um tema novo do que já foi coletado
+    # (skill que aparece em 3+ perfis) e continua até a API de busca zerar.
+    return _root_from_collected_data(db)
+
+
+def _root_from_collected_data(db) -> str | None:
+    from sqlalchemy import text
+
+    from .repository import create_campaign
+
+    with db.session() as session:
+        rows = session.execute(
+            text(
+                "SELECT s.name, count(*) AS total FROM skills s "
+                "JOIN profile_skills ps ON ps.skill_id = s.id "
+                "GROUP BY s.name HAVING total >= 3 ORDER BY total DESC LIMIT 60"
+            )
+        ).all()
+        known = set()
+        for campaign in session.query(SearchCampaign).all():
+            tags = (campaign.tags or "").strip()
+            known.add((tags[len(AUTO_PREFIX) :] if tags.startswith(AUTO_PREFIX) else campaign.keywords).strip().lower())
+
+    for name, _total in rows:
+        skill = (name or "").strip()
+        if not skill or skill.lower() in known:
+            continue
+        with db.session() as session:
+            create_campaign(
+                session,
+                keywords=skill,
+                tags=AUTO_PREFIX + skill,
+                country_code="br",
+                max_pages=1,
+            )
+        logger.info("Tema novo a partir dos perfis coletados: '%s'", skill)
+        return skill
+    return None
+
+
 def run_campaign_discovery(
     db: Database,
     settings: Settings,
@@ -437,25 +563,44 @@ def run_campaign_discovery(
         else:
             camp = get_next_active_campaign(session)
         if camp is None:
+            camp_data = None
+        else:
+            camp_data = {
+                "id": camp.id,
+                "keywords": camp.keywords,
+                "location": camp.location,
+                "extra_terms": camp.extra_terms,
+                "tags": camp.tags,
+                "country_code": camp.country_code,
+                "pages_fetched": camp.pages_fetched,
+                "max_pages": camp.max_pages,
+            }
+
+    if camp_data is None:
+        # Nenhum alvo com página livre: deriva um termo novo para a coleta não parar.
+        created = _expand_any(db)
+        if created is None:
             return None
-        camp_data = {
-            "id": camp.id,
-            "keywords": camp.keywords,
-            "location": camp.location,
-            "extra_terms": camp.extra_terms,
-            "tags": camp.tags,
-            "country_code": camp.country_code,
-            "pages_fetched": camp.pages_fetched,
-            "max_pages": camp.max_pages,
-        }
+        message = f"Todos os alvos saturaram; novo alvo criado: '{created}'."
+        logger.info(message)
+        return DiscoveryResult(
+            campaign_id=0,
+            provider=provider_name.strip().lower(),
+            urls_found=0,
+            urls_enqueued=0,
+            pages_run=0,
+            estimated_cost_usd=0.0,
+            message=message,
+        )
 
     prov = provider_name.strip().lower()
     remaining_pages = max(0, camp_data["max_pages"] - camp_data["pages_fetched"])
     if remaining_pages <= 0:
+        created = _expand_campaign(db, camp_data)
         message = (
-            f"Campanha '{camp_data['keywords']}': {camp_data['pages_fetched']}/{camp_data['max_pages']} "
-            "paginas ja coletadas. Aumente o limite ou crie outra campanha."
+            f"Alvo '{camp_data['keywords']}' esgotado ({camp_data['pages_fetched']}/{camp_data['max_pages']} paginas)."
         )
+        message += f" Novo alvo criado: '{created}'." if created else " Sem mais variacoes para criar."
         logger.info(message)
         with db.session() as session:
             c = session.get(SearchCampaign, camp_data["id"])
@@ -581,6 +726,7 @@ def run_campaign_discovery(
         raise
 
     tags = camp_data["tags"] or camp_data["keywords"][:40]
+    exhausted = False
     with db.session() as session:
         enq = enqueue_urls(
             session,
@@ -596,6 +742,7 @@ def run_campaign_discovery(
             # Sem perfis novos, repetir a mesma query só queima cota e enche o log.
             if used_discovery_source == "tavily" and enq.added + enq.requeued == 0:
                 c.pages_fetched = c.max_pages
+                exhausted = True
             c.discovered_count += enq.added + enq.requeued
             c.last_error = None
             c.last_run_at = utcnow()
@@ -607,6 +754,9 @@ def run_campaign_discovery(
         f"Busca '{camp_data['keywords']}' ({used_discovery_source}): {len(urls)} perfil(is) encontrados, "
         f"+{added_total} novo(s) adicionados na fila (custo US$ {cost_usd:.4f})."
     )
+    if exhausted:
+        created = _expand_campaign(db, camp_data)
+        msg += f" Termo esgotado; novo alvo: '{created}'." if created else " Sem mais variacoes para este tema."
     logger.info(msg)
     return DiscoveryResult(
         campaign_id=camp_data["id"],
