@@ -102,3 +102,15 @@ LEADS_INGEST_KEY=<a mesma do /opt/leadshub/app.env na VPS>
 
 Endpoint: `POST /api/ingest/companies` (header `X-API-Key`). Idempotente: rodar duas vezes atualiza, não duplica.
 Na VPS a chave fica em `/opt/leadshub/app.env` (systemd `EnvironmentFile`), nunca no git.
+
+## Conta do LinkedIn na VPS
+
+O servidor não abre janela, então a conta entra por **cookie**, não por login manual:
+
+1. No seu navegador logado: F12 ? Application ? Cookies ? `https://www.linkedin.com` ? copie o `li_at`.
+2. Portal ? **APIs & Conexões** ? **"3. Conta do LinkedIn por cookie"** ? cole e salve.
+3. A sessão fica em `/opt/leadshub/services/linkedin/data/linkedin_session.json`.
+
+A coleta com a conta roda em **headless** (`ACCOUNT_HEADLESS=true`); o Playwright + Chromium estão instalados no venv da VPS.
+O endpoint de login por navegador responde 503 de propósito em servidor sem tela.
+Contas novas (com proxy) entram pelo mesmo caminho; o proxy por conta ainda não está implementado.

@@ -778,12 +778,21 @@ def create_app(env_file: Path | str | None = None, db_override: Database | None 
 
     @app.post("/api/account/login")
     def api_account_login() -> dict[str, Any]:
+        import os as _os
+
+        # Janela visível exige tela: no servidor (Linux sem DISPLAY) só existe o caminho do cookie.
+        has_display = _os.name == "nt" or bool(_os.environ.get("DISPLAY"))
+        if not has_display:
+            raise HTTPException(
+                status_code=503,
+                detail="Servidor sem tela para abrir navegador. Use 'Conta do LinkedIn por cookie' na aba APIs & Conexões.",
+            )
         try:
             import playwright.sync_api  # noqa: F401
         except Exception:
             raise HTTPException(
                 status_code=503,
-                detail="Este servidor não tem navegador (Playwright). Use 'Conta do LinkedIn por cookie' na aba APIs & Conexões.",
+                detail="Playwright não instalado nesta máquina. Use o cookie na aba APIs & Conexões.",
             )
         if login_state["in_progress"]:
             raise HTTPException(
