@@ -832,6 +832,11 @@ def create_app(env_file: Path | str | None = None, db_override: Database | None 
         st_cfg = _current_settings()
         prov_name = ((body.provider if body else None) or st_cfg.provider).lower()
         pages = body.pages if body else 1
+        # "Buscar +1 pág." precisa valer uma página: se o alvo já bateu o limite, sobe o limite.
+        with db.session() as session:
+            camp = session.get(SearchCampaign, campaign_id)
+            if camp is not None and camp.pages_fetched >= camp.max_pages:
+                camp.max_pages = camp.pages_fetched + max(1, pages)
         try:
             res = run_campaign_discovery(
                 db,
