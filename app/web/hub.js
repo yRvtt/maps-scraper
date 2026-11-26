@@ -86,10 +86,10 @@
     }
   }
 
-  async function exportCompanies() {
-    msg("hub-companies-msg", "Gerando arquivo...");
+  async function downloadFile(url, msgId) {
+    msg(msgId, "Gerando arquivo...");
     try {
-      const response = await fetch("/api/companies/export.csv?" + companyParams().toString(), { credentials: "same-origin" });
+      const response = await fetch(url, { credentials: "same-origin" });
       if (!response.ok) {
         let detail = `Erro ${response.status}`;
         try { detail = (await response.json()).detail || detail; } catch (e) {}
@@ -98,14 +98,27 @@
       const blob = await response.blob();
       const link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
-      link.download = (response.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "empresas.csv";
+      link.download = (response.headers.get("content-disposition") || "").match(/filename="([^"]+)"/)?.[1] || "leads.xlsx";
       document.body.appendChild(link);
       link.click();
       link.remove();
-      msg("hub-companies-msg", "Download iniciado.", "ok");
+      msg(msgId, "Download iniciado.", "ok");
     } catch (e) {
-      msg("hub-companies-msg", e.message, "bad");
+      msg(msgId, e.message, "bad");
     }
+  }
+
+  function peopleParams() {
+    const params = new URLSearchParams();
+    const q = (el("filter-q")?.value || "").trim();
+    const company = (el("filter-company")?.value || "").trim();
+    const location = (el("filter-location")?.value || "").trim();
+    const skill = (el("filter-skill")?.value || "").trim();
+    if (q) params.set("q", q);
+    if (company) params.set("company", company);
+    if (location) params.set("location", location);
+    if (skill) params.set("skill", skill);
+    return params;
   }
 
   /* ---------- Coleta Maps ---------- */
@@ -218,7 +231,18 @@
   el("hub-has-phone").addEventListener("change", () => { companies.offset = 0; loadCompanies(); });
   el("hub-prev").addEventListener("click", () => { companies.offset = Math.max(0, companies.offset - companies.limit); loadCompanies(); });
   el("hub-next").addEventListener("click", () => { companies.offset += companies.limit; loadCompanies(); });
-  el("hub-export-companies").addEventListener("click", exportCompanies);
+  el("hub-export-companies").addEventListener("click", () =>
+    downloadFile("/api/companies/export.xlsx?" + companyParams().toString(), "hub-companies-msg")
+  );
+  el("hub-export-companies-csv").addEventListener("click", () =>
+    downloadFile("/api/companies/export.csv?" + companyParams().toString(), "hub-companies-msg")
+  );
+  el("hub-export-people").addEventListener("click", () =>
+    downloadFile("/api/people/export.xlsx?" + peopleParams().toString(), "hub-people-msg")
+  );
+  el("hub-export-people-csv").addEventListener("click", () =>
+    downloadFile("/api/people/export.csv?" + peopleParams().toString(), "hub-people-msg")
+  );
 
   el("hub-col-start").addEventListener("click", async () => {
     msg("hub-jobs-msg", "Criando coleta...");

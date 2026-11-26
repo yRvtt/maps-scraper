@@ -17,6 +17,9 @@ import urllib.request
 from datetime import datetime, timedelta, timezone
 
 from fastapi import Depends, FastAPI, HTTPException, Request
+from openpyxl import Workbook
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 from fastapi.responses import FileResponse, JSONResponse, RedirectResponse, Response, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from sqlalchemy import func, or_, select, text
@@ -360,7 +363,7 @@ def people_available(session: Session) -> bool:
     )
 
 
-def people_where(q: str, company: str, location: str, has_email: bool) -> tuple[str, dict]:
+def people_where(q: str, company: str, location: str, has_email: bool, skill: str = "") -> tuple[str, dict]:
     clauses: list[str] = []
     params: dict = {}
     if q:
@@ -375,6 +378,12 @@ def people_where(q: str, company: str, location: str, has_email: bool) -> tuple[
     if location:
         clauses.append("p.location LIKE :location")
         params["location"] = f"%{location}%"
+    if skill:
+        clauses.append(
+            "EXISTS (SELECT 1 FROM profile_skills ps JOIN skills s ON s.id = ps.skill_id "
+            "WHERE ps.profile_id = p.id AND s.name LIKE :skill)"
+        )
+        params["skill"] = f"%{skill}%"
     if has_email:
         clauses.append("p.email IS NOT NULL AND p.email != ''")
     return (" WHERE " + " AND ".join(clauses)) if clauses else "", params
@@ -386,6 +395,7 @@ def list_people(
     company: str = "",
     location: str = "",
     has_email: bool = False,
+    skill: str = "",
     limit: int = 50,
     offset: int = 0,
     user: User = Depends(current_user),
@@ -394,7 +404,7 @@ def list_people(
     limit = max(1, min(limit, 200))
     if not people_available(session):
         return {"total": 0, "offset": 0, "items": [], "available": False}
-    where, params = people_where(q, company, location, has_email)
+    where, params = people_where(q, company, location, has_email, skill)
     total = session.execute(text("SELECT count(*) FROM profiles p" + where), params).scalar() or 0
     rows = session.execute(
         text(
@@ -426,13 +436,14 @@ def export_people(
     company: str = "",
     location: str = "",
     has_email: bool = False,
+    skill: str = "",
     user: User = Depends(current_user),
     session: Session = Depends(get_session),
 ):
     state = access(session, user)
     if not state["active"]:
         raise HTTPException(status_code=403, detail="Assinatura expirada. Renove para exportar.")
-    where, params = people_where(q, company, location, has_email)
+    where, params = people_where(q, company, location, has_email, skill)
     rows = (
         session.execute(text(f"SELECT {PEOPLE_COLUMNS} FROM profiles p{where} ORDER BY p.full_name"), params)
         .mappings()
@@ -456,6 +467,113 @@ def export_people(
         media_type="text/csv; charset=utf-8",
         headers={"Content-Disposition": f'attachment; filename="{filename}"'},
     )
+
+
+def _xlsx_bytes(sheet: str, headers: list[str], rows: list[list], widths: list[int], number_cols: tuple[int, ...] = ()) -> bytes:
+    """The layout the owner approved: Arial 10, blue header, frozen row, autofilter."""
+    workbook = Workbook()
+    worksheet = workbook.active
+    worksheet.title = sheet
+    header_fill = PatternFill("solid", fgColor="1F4E78")
+    header_font = Font(name="Arial", size=10, bold=True, color="FFFFFF")
+    for index, title in enumerate(headers, start=1):
+        cell = worksheet.cell(row=1, column=index, value=title)
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(horizontal="left", vertical="top")
+        worksheet.column_dimensions[get_column_letter(index)].width = widths[index - 1]
+    for row_index, row in enumerate(rows, start=2):
+        for col_index, value in enumerate(row, start=1):
+            cell = worksheet.cell(row=row_index, column=col_index, value=value)
+            cell.font = Font(name="Arial", size=10)
+            if col_index in number_cols:
+                cell.number_format = "#,##0"
+                cell.alignment = Alignment(horizontal="right", vertical="top")
+            else:
+                cell.alignment = Alignment(horizontal="left", vertical="top")
+    worksheet.freeze_panes = "A2"
+    worksheet.auto_filter.ref = f"A1:{get_column_letter(len(headers))}{len(rows) + 1}"
+    buffer = io.BytesIO()
+    workbook.save(buffer)
+    return buffer.getvalue()
+
+
+def _xlsx_download(sheet: str, headers: list[str], rows: list[list], widths: list[int], number_cols: tuple[int, ...] = ()) -> StreamingResponse:
+    filename = f"{sheet}-{datetime.now(timezone.utc).strftime('%Y%m%d-%H%M')}.xlsx"
+    return StreamingResponse(
+        iter([_xlsx_bytes(sheet, headers, rows, widths, number_cols)]),
+        media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
+
+
+PEOPLE_HEADERS = ["nome", "cargo", "empresa", "local", "email", "headline", "seguidores", "linkedin_url"]
+PEOPLE_WIDTHS = [28, 30, 32, 34, 24, 60, 12, 55]
+
+COMPANY_HEADERS = [
+    "nome", "categoria", "endereco", "telefone", "emails", "site",
+    "nota", "avaliacoes", "instagram", "facebook", "linkedin", "maps_url",
+]
+COMPANY_WIDTHS = [30, 22, 40, 18, 28, 30, 8, 12, 30, 30, 30, 55]
+
+
+@app.get("/api/people/export.xlsx")
+def export_people_xlsx(
+    q: str = "",
+    company: str = "",
+    location: str = "",
+    has_email: bool = False,
+    skill: str = "",
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    state = access(session, user)
+    if not state["active"]:
+        raise HTTPException(status_code=403, detail="Assinatura expirada. Renove para exportar.")
+    where, params = people_where(q, company, location, has_email, skill)
+    rows = (
+        session.execute(text(f"SELECT {PEOPLE_COLUMNS} FROM profiles p{where} ORDER BY p.full_name"), params)
+        .mappings()
+        .all()
+        if people_available(session)
+        else []
+    )
+    data = [
+        [
+            row["full_name"], row["current_role"], row["current_company"], row["location"],
+            row["email"], row["headline"], row["followers_count"], row["linkedin_url"],
+        ]
+        for row in rows
+    ]
+    return _xlsx_download("pessoas", PEOPLE_HEADERS, data, PEOPLE_WIDTHS, number_cols=(7,))
+
+
+@app.get("/api/companies/export.xlsx")
+def export_companies_xlsx(
+    q: str = "",
+    category: str = "",
+    has_email: bool = False,
+    has_phone: bool = False,
+    user: User = Depends(current_user),
+    session: Session = Depends(get_session),
+):
+    state = access(session, user)
+    if not state["active"]:
+        raise HTTPException(status_code=403, detail="Assinatura expirada. Renove para exportar.")
+    query = company_filters(select(Company), q, category, has_email, has_phone)
+    rows = session.execute(query.order_by(Company.name)).scalars().all()
+    data = []
+    for row in rows:
+        socials = row.socials_dict()
+        data.append(
+            [
+                row.name, row.category, row.address, row.phone, row.emails, row.website,
+                row.rating, row.review_count,
+                socials.get("instagram", ""), socials.get("facebook", ""), socials.get("linkedin", ""),
+                row.maps_url,
+            ]
+        )
+    return _xlsx_download("empresas", COMPANY_HEADERS, data, COMPANY_WIDTHS, number_cols=(8,))
 
 
 @app.get("/")

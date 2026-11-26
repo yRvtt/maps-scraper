@@ -182,8 +182,8 @@
             <p>Pesquise nos perfis já salvos e clique em qualquer pessoa para ver experiências, formação e skills.</p>
           </div>
           <div class="header-controls">
-            <button class="btn btn-secondary btn-sm" data-export="xlsx">Exportar Excel</button>
-            <button class="btn btn-ghost btn-sm" data-export="csv">CSV</button>
+            <button class="btn btn-secondary btn-sm" id="hub-export-people">Exportar Excel</button>
+            <button class="btn btn-ghost btn-sm" id="hub-export-people-csv">CSV</button>
             <button class="btn btn-ghost btn-sm" data-export="jsonl">JSONL</button>
           </div>
         </header>
@@ -222,6 +222,7 @@
             <p>Volte na aba <strong>Coleta 24/7</strong>, defina um alvo e clique em <strong>Iniciar 24/7</strong> para preencher seu banco.</p>
           </div>
         </div>
+        <p id="hub-people-msg" class="hub-msg"></p>
       </section>
 
       <!-- ================= ABA 3: APIS & CONEXÕES (CLARO E VISUAL) ================= -->
@@ -314,7 +315,8 @@
             <p>Leads de empresas coletados pelo motor do Maps e gravados no banco do Hub.</p>
           </div>
           <div class="header-controls">
-            <button class="btn btn-primary btn-sm" id="hub-export-companies">Exportar CSV</button>
+            <button class="btn btn-primary btn-sm" id="hub-export-companies">Exportar Excel</button>
+            <button class="btn btn-ghost btn-sm" id="hub-export-companies-csv">CSV</button>
           </div>
         </header>
 
@@ -503,7 +505,7 @@
     </form>
   </div>
 
-  <script src="/static/hub.js?v=1"></script>
+  <script src="/static/hub.js?v=2"></script>
   <script src="/static/app.js?v=12"></script>
 </body>
 </html>
