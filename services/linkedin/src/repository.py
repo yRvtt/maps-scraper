@@ -11,6 +11,7 @@ from typing import Any, Iterable
 
 from openpyxl import Workbook
 from sqlalchemy import func, or_, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from .models import (
@@ -162,13 +163,23 @@ def upsert_profile(session: Session, data: NormalizedProfile) -> tuple[Profile, 
             clean = skill_name.strip()
             if not clean:
                 continue
-            skill = session.scalar(
-                select(Skill).where(func.lower(Skill.name) == clean.lower())
-            )
+            # SQLite's lower() is ASCII-only: "Ética" não casa com "ética".
+            # Compara exato, depois sem caixa e, se ainda assim colidir, reaproveita a linha.
+            skill = session.scalar(select(Skill).where(Skill.name == clean))
             if skill is None:
-                skill = Skill(name=clean)
-                session.add(skill)
-                session.flush()
+                skill = session.scalar(
+                    select(Skill).where(func.lower(Skill.name) == clean.lower())
+                )
+            if skill is None:
+                try:
+                    with session.begin_nested():
+                        skill = Skill(name=clean)
+                        session.add(skill)
+                        session.flush()
+                except IntegrityError:
+                    skill = session.scalar(select(Skill).where(Skill.name == clean))
+                    if skill is None:
+                        raise
             if skill.id not in existing_skill_ids:
                 profile.profile_skills.append(ProfileSkill(skill_id=skill.id))
                 existing_skill_ids.add(skill.id)

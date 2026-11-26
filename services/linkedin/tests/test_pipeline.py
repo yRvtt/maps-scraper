@@ -27,7 +27,7 @@ from src.repository import (
     upsert_profile,
 )
 from src.discovery import _next_graph_root, run_campaign_discovery
-from src.models import SearchCampaign
+from src.models import SearchCampaign, Skill
 from src.worker import PipelineWorker
 
 
@@ -703,3 +703,21 @@ def test_next_graph_root_keeps_the_neo4j_focus(tmp_path: Path) -> None:
 
     assert first == "Cypher"
     assert second == "Graph Database"
+
+
+def test_upsert_is_idempotent_with_accented_skills(tmp_path: Path) -> None:
+    db = Database(f"sqlite:///{(tmp_path / 'skills.db').as_posix()}")
+    db.create_tables()
+    raw = {
+        "linkedinUrl": "https://www.linkedin.com/in/etica-teste",
+        "fullName": "Etica Teste",
+        "skills": ["\u00c9tica", "\u00e9tica", "\u00c9TICA"],
+    }
+
+    with db.session() as session:
+        upsert_profile(session, normalize_profile_payload(raw, source="import"))
+    with db.session() as session:
+        upsert_profile(session, normalize_profile_payload(raw, source="import"))
+
+    with db.session() as session:
+        assert session.query(Skill).count() == 1
