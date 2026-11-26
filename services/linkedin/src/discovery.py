@@ -450,8 +450,29 @@ def run_campaign_discovery(
         }
 
     prov = provider_name.strip().lower()
-    remaining_pages = max(1, camp_data["max_pages"] - camp_data["pages_fetched"])
-    pages_to_run = min(max(1, pages), remaining_pages) if campaign_id is None else max(1, pages)
+    remaining_pages = max(0, camp_data["max_pages"] - camp_data["pages_fetched"])
+    if remaining_pages <= 0:
+        message = (
+            f"Campanha '{camp_data['keywords']}': {camp_data['pages_fetched']}/{camp_data['max_pages']} "
+            "paginas ja coletadas. Aumente o limite ou crie outra campanha."
+        )
+        logger.info(message)
+        with db.session() as session:
+            c = session.get(SearchCampaign, camp_data["id"])
+            if c:
+                c.pages_fetched = min(c.pages_fetched, c.max_pages)
+                c.last_run_at = utcnow()
+        return DiscoveryResult(
+            campaign_id=camp_data["id"],
+            provider=prov,
+            urls_found=0,
+            urls_enqueued=0,
+            pages_run=0,
+            estimated_cost_usd=0.0,
+            message=message,
+        )
+
+    pages_to_run = min(max(1, pages), remaining_pages)
     next_page = camp_data["pages_fetched"] + 1
     cost_usd = 0.0
 
@@ -571,6 +592,10 @@ def run_campaign_discovery(
         c = session.get(SearchCampaign, camp_data["id"])
         if c:
             c.pages_fetched = new_pages_fetched
+            # Tavily não pagina: uma busca devolve tudo o que aquele termo tem.
+            # Sem perfis novos, repetir a mesma query só queima cota e enche o log.
+            if used_discovery_source == "tavily" and enq.added + enq.requeued == 0:
+                c.pages_fetched = c.max_pages
             c.discovered_count += enq.added + enq.requeued
             c.last_error = None
             c.last_run_at = utcnow()

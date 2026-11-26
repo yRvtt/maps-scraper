@@ -16,6 +16,7 @@ from src.models import Profile, ScrapeQueue, utcnow
 from src.normalizer import normalize_linkedin_url, normalize_profile_payload
 from src.providers import ApifyProfileProvider, MockProfileProvider, QuotaExceededError
 from src.repository import (
+    create_campaign,
     claim_next_batch,
     enqueue_urls,
     export_profiles,
@@ -25,6 +26,8 @@ from src.repository import (
     search_profiles,
     upsert_profile,
 )
+from src.discovery import run_campaign_discovery
+from src.models import SearchCampaign
 from src.worker import PipelineWorker
 
 
@@ -629,3 +632,21 @@ def test_multi_api_pool_failover_and_round_robin(tmp_path: Path):
     )
     found = discover_via_serper(settings, keywords="Neo4j", country_code="br", client=serper_client)
     assert found == ["https://www.linkedin.com/in/dev-neo4j-br"]
+
+def test_campaign_stops_at_max_pages(tmp_path: Path) -> None:
+    db_path = tmp_path / "camp.db"
+    db = Database(f"sqlite:///{db_path.as_posix()}")
+    db.create_tables()
+    settings = _make_settings(db_path, provider="mock")
+    with db.session() as session:
+        camp = create_campaign(session, keywords="Neo4j", location=None, max_pages=1)
+        camp_id = camp.id
+    with db.session() as session:
+        session.get(SearchCampaign, camp_id).pages_fetched = 1
+
+    result = run_campaign_discovery(db, settings, provider_name="mock", campaign_id=camp_id)
+
+    assert result is not None
+    assert result.pages_run == 0
+    assert result.urls_found == 0
+    assert "ja coletadas" in result.message
