@@ -59,6 +59,7 @@ def _make_settings(db_path: Path, **overrides) -> Settings:
         account_session_path=str(db_path.parent / "linkedin_session.json"),
         account_browser_channel="auto",
         account_headless=True,
+        account_proxy="",
         account_delay_seconds=5,
         account_max_profiles_per_day=15,
         batch_size=3,

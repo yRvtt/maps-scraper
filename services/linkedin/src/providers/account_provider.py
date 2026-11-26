@@ -168,7 +168,8 @@ def proxy_options(settings: Settings) -> dict[str, Any]:
     return {"proxy": proxy}
 
 
-def _resolve_session_path(raw_path: str) -> Path:    p = Path(raw_path)
+def _resolve_session_path(raw_path: str) -> Path:
+    p = Path(raw_path)
     if not p.is_absolute():
         p = (PROJECT_ROOT / p).resolve()
     p.parent.mkdir(parents=True, exist_ok=True)
