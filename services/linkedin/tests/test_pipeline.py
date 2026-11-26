@@ -60,6 +60,7 @@ def _make_settings(db_path: Path, **overrides) -> Settings:
         account_browser_channel="auto",
         account_headless=True,
         account_proxy="",
+        iproyal_token="",
         account_delay_seconds=5,
         account_max_profiles_per_day=15,
         batch_size=3,

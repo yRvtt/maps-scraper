@@ -59,6 +59,7 @@ class Settings:
     account_browser_channel: str
     account_headless: bool
     account_proxy: str
+    iproyal_token: str
     account_delay_seconds: int
     account_max_profiles_per_day: int
     batch_size: int
@@ -125,6 +126,7 @@ def load_settings(env_file: Path | str | None = None, *, override: bool = False)
         account_browser_channel=_env_str("ACCOUNT_BROWSER_CHANNEL", "auto"),
         account_headless=_env_bool("ACCOUNT_HEADLESS", True),
         account_proxy=_env_str("ACCOUNT_PROXY", ""),
+        iproyal_token=_env_str("IPROYAL_TOKEN", ""),
         account_delay_seconds=max(5, _env_int("ACCOUNT_DELAY_SECONDS", 45)),
         account_max_profiles_per_day=max(0, _env_int("ACCOUNT_MAX_PROFILES_PER_DAY", 0)),
         batch_size=max(1, _env_int("BATCH_SIZE", 10)),

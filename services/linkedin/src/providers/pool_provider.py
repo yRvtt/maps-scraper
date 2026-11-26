@@ -9,6 +9,7 @@ from ..config import Settings
 from ..database import Database
 from ..repository import get_daily_profiles_used, record_daily_usage
 from .account_provider import AccountProfileProvider
+from .iproyal_provider import IProyalProvider
 from .apify_provider import ApifyProfileProvider
 from .base import BatchFetchResult, ProfileProvider, ProviderError, QuotaExceededError, QuotaStatus
 from .extra_providers import (

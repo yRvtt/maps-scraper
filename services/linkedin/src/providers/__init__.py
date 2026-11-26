@@ -9,6 +9,7 @@ from .extra_providers import (
     PeopleDataLabsProvider,
     ScrapeCreatorsProvider,
 )
+from .iproyal_provider import IProyalProvider
 from .mock_provider import MockProfileProvider
 from .pool_provider import MultiApiPoolProvider, get_provider_daily_limit
 
@@ -18,6 +19,7 @@ __all__ = [
     "BatchFetchResult",
     "BrightDataProfileProvider",
     "EnrichLayerProvider",
+    "IProyalProvider",
     "MockProfileProvider",
     "MultiApiPoolProvider",
     "PeopleDataLabsProvider",

@@ -12,6 +12,7 @@ from .config import Settings
 from .database import Database
 from .providers import (
     AccountProfileProvider,
+    IProyalProvider,
     ApifyProfileProvider,
     BrightDataProfileProvider,
     EnrichLayerProvider,
@@ -68,13 +69,15 @@ def build_provider(
         return ScrapeCreatorsProvider(settings)
     if chosen == "enrichlayer":
         return EnrichLayerProvider(settings)
+    if chosen == "iproyal":
+        return IProyalProvider(settings)
     if chosen == "account":
         return AccountProfileProvider(settings)
     if chosen == "mock":
         return MockProfileProvider()
     raise ValueError(
         f"Provedor desconhecido: {chosen!r} "
-        "(use 'auto', 'apify', 'brightdata', 'pdl', 'scrapecreators', 'enrichlayer', 'account' ou 'mock')"
+        "(use 'auto', 'iproyal', 'apify', 'brightdata', 'pdl', 'scrapecreators', 'enrichlayer', 'account' ou 'mock')"
     )
 
 

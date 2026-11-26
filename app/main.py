@@ -637,7 +637,7 @@ async def linkedin_proxy(path: str, request: Request, admin: User = Depends(curr
         },
     )
     try:
-        with urllib.request.urlopen(proxy_request, timeout=90) as response:
+        with urllib.request.urlopen(proxy_request, timeout=300) as response:
             data = response.read()
             media = response.headers.get("content-type", "application/json")
             disposition = response.headers.get("content-disposition")
