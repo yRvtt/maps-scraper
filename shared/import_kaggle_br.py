@@ -14,6 +14,7 @@ import html
 import json
 import sys
 from pathlib import Path
+import re
 import unicodedata
 from urllib.parse import unquote
 
@@ -57,7 +58,8 @@ def build_profile(record: dict):
         char for char in unicodedata.normalize("NFKD", slug) if not unicodedata.combining(char)
     )
     public_id, url = normalize_linkedin_url(slug)
-    if not public_id:
+    # Nome estilizado com cirílico/grego/emoji gera slug que não existe no LinkedIn.
+    if not public_id or not re.fullmatch(r"[a-z0-9-]+", public_id):
         return None
 
     experiences = []
