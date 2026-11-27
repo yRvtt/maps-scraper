@@ -128,6 +128,10 @@ def collect(limit: int, token: str = "", location: str = "Brazil") -> dict:
                             "",
                         )
                         skills = _skills(gh, login)
+                        if not skills:
+                            # skill é obrigatória no produto: sem linguagem, não entra
+                            skipped += 1
+                            continue
                     except RateLimited:
                         raise
                     except Exception:

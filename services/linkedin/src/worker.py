@@ -279,8 +279,16 @@ class PipelineWorker:
         failed = 0
         handled_ids: set[int] = set()
 
+        skipped_no_skills = 0
         with self.db.session() as session:
             for profile_data in batch_result.profiles:
+                # Skills são o critério de entrada: perfil sem skill não entra no banco.
+                if not getattr(profile_data, "skills", None):
+                    skipped_no_skills += 1
+                    if row := (item_by_pid.get(profile_data.public_id) or item_by_url.get(profile_data.linkedin_url)):
+                        mark_queue_done(session, row[0])
+                        handled_ids.add(row[0])
+                    continue
                 row = item_by_pid.get(profile_data.public_id) or item_by_url.get(profile_data.linkedin_url)
                 if row and row[3]:
                     profile_data.tags = row[3]
@@ -329,7 +337,7 @@ class PipelineWorker:
                 estimated_cost_usd=batch_result.estimated_cost_usd,
                 remote_monthly_usd=batch_result.remote_monthly_usd,
                 status="completed",
-                notes=f"OK ({collected} salvos, {failed} falhas)",
+                notes=f"OK ({collected} salvos, {failed} falhas, {skipped_no_skills} sem skills)",
             )
 
         logger.info(
@@ -344,7 +352,7 @@ class PipelineWorker:
             collected=collected,
             failed=failed,
             estimated_cost_usd=batch_result.estimated_cost_usd,
-            message=f"{collected} salvos, {failed} falhas",
+            message=f"{collected} salvos, {failed} falhas, {skipped_no_skills} sem skills",
         )
 
     def run_forever(self) -> None:
