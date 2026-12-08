@@ -1,0 +1,9 @@
+# Keep the portal image free of secrets, data and build artifacts.
+.git
+.env
+**/.env
+.venv
+**/__pycache__
+**/*.pyc
+data
+.engine
