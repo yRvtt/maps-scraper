@@ -1,0 +1,64 @@
+services:
+  portal:
+    build:
+      context: .
+      dockerfile: Dockerfile.portal
+    restart: unless-stopped
+    env_file:
+      - /opt/leadshub/app.env
+    environment:
+      LEADS_DATABASE_URL: sqlite:////app/data/leads.db
+      LINKEDIN_URL: http://linkedin:8091
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - /opt/leadshub:/opt/leadshub
+      - /opt/leadshub/data:/app/data
+    expose:
+      - "8090"
+    depends_on:
+      - linkedin
+    command: ["python", "-m", "app.main", "--host", "0.0.0.0", "--port", "8090"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8090/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  linkedin:
+    build:
+      context: .
+      dockerfile: Dockerfile.portal
+    restart: unless-stopped
+    env_file:
+      - /opt/leadshub/services/linkedin/.env
+    environment:
+      DATABASE_URL: sqlite:////app/data/leads.db
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - /opt/leadshub:/opt/leadshub
+      - /opt/leadshub/data:/app/data
+    expose:
+      - "8091"
+    command: ["python", "services/linkedin/run.py", "--env", "/opt/leadshub/services/linkedin/.env", "web", "--host", "0.0.0.0", "--port", "8091"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8091/', timeout=5)"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+
+  worker:
+    build:
+      context: .
+      dockerfile: Dockerfile.portal
+    restart: unless-stopped
+    env_file:
+      - /opt/leadshub/services/linkedin/.env
+    environment:
+      DATABASE_URL: sqlite:////app/data/leads.db
+      PYTHONUNBUFFERED: "1"
+    volumes:
+      - /opt/leadshub:/opt/leadshub
+      - /opt/leadshub/data:/app/data
+    command: ["python", "services/linkedin/run.py", "--env", "/opt/leadshub/services/linkedin/.env", "worker", "--provider", "auto"]

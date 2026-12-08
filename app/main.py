@@ -18,6 +18,7 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+import httpx
 from fastapi import Depends, FastAPI, HTTPException, Request
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
@@ -33,6 +34,7 @@ from shared.db import APP_WEB_DIR, SessionLocal, init_db
 from shared.models import Company, Subscription, Tenant, User, aware, utcnow
 
 app = FastAPI(title="Leads Hub", docs_url=None, redoc_url=None)
+LINKEDIN_URL = os.getenv("LINKEDIN_URL", "http://127.0.0.1:8091").rstrip("/")
 
 
 def get_session():
@@ -620,37 +622,39 @@ def index():
     return FileResponse(APP_WEB_DIR / "index.html", headers={"Cache-Control": "no-store"})
 
 
+_proxy_client: httpx.AsyncClient | None = None
+
+
+def _get_proxy_client() -> httpx.AsyncClient:
+    global _proxy_client
+    if _proxy_client is None or _proxy_client.is_closed:
+        _proxy_client = httpx.AsyncClient(timeout=300.0)
+    return _proxy_client
+
+
 @app.api_route("/api/{path:path}", methods=["GET", "POST", "PUT", "PATCH", "DELETE"])
 async def linkedin_proxy(path: str, request: Request, admin: User = Depends(current_admin)):
     """Everything under /api that the portal does not own goes to the LinkedIn panel (8091)."""
-    url = "http://127.0.0.1:8091/api/" + path
+    url = LINKEDIN_URL + "/api/" + path
     if request.url.query:
         url += "?" + request.url.query
     body = await request.body()
-    proxy_request = urllib.request.Request(
-        url,
-        data=body or None,
-        method=request.method,
-        headers={
-            "Content-Type": request.headers.get("content-type", "application/json"),
-            "Host": "localhost",
-        },
-    )
     try:
-        with urllib.request.urlopen(proxy_request, timeout=300) as response:
-            data = response.read()
-            media = response.headers.get("content-type", "application/json")
-            disposition = response.headers.get("content-disposition")
-            status = response.status
-    except urllib.error.HTTPError as error:
-        data = error.read()
-        media = error.headers.get("content-type", "application/json")
-        disposition = None
-        status = error.code
+        response = await _get_proxy_client().request(
+            request.method,
+            url,
+            content=body or None,
+            headers={
+                "Content-Type": request.headers.get("content-type", "application/json"),
+                "Host": "localhost",
+            },
+        )
     except Exception as error:
         raise HTTPException(status_code=503, detail=f"Painel do LinkedIn indisponível: {error}")
+    media = response.headers.get("content-type", "application/json")
+    disposition = response.headers.get("content-disposition")
     extra = {"content-disposition": disposition} if disposition else {}
-    return Response(content=data, status_code=status, media_type=media, headers=extra)
+    return Response(content=response.content, status_code=response.status_code, media_type=media, headers=extra)
 
 
 app.mount("/static", StaticFiles(directory=APP_WEB_DIR), name="static")
